@@ -371,29 +371,7 @@ function showEnrollmentStart(view) {
 
 function showEnrollmentQr(view, factor) {
   const { card, status } = screen(view, 'QR-Code scannen', 'Füge Spielhafen in eurer Authenticator-App hinzu. Scannt diesen QR-Code bei Bedarf auf beiden Geräten und bestätigt danach mit einem aktuellen Code.');
-  const qr = node('img', 'auth-qr');
-  const suppliedQr = factor.totp?.qr_code || '';
-  if (suppliedQr.startsWith('data:image/svg+xml')) {
-    const comma = suppliedQr.indexOf(',');
-    if (suppliedQr.slice(0, comma).includes(';base64')) qr.src = suppliedQr;
-    else {
-      const content = suppliedQr.slice(comma + 1);
-      let svg = content;
-      try { svg = decodeURIComponent(content); } catch { /* Unkodiertes SVG der SDK. */ }
-      qr.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-    }
-  }
-  else if (suppliedQr.trim().startsWith('<svg')) qr.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(suppliedQr)}`;
-  else throw new Error('Der QR-Code konnte nicht angezeigt werden.');
-  qr.alt = 'QR-Code zum Einrichten des Spielhafen-Authenticators';
-  qr.width = 240;
-  qr.height = 240;
-  card.append(qr);
-  const manual = node('details');
-  manual.append(node('summary', '', 'Manuell in der App einrichten'));
-  manual.append(node('p', '', 'Typ: zeitbasiert (TOTP). Schlüssel:'));
-  manual.append(node('code', 'auth-secret', factor.totp.secret));
-  card.append(manual);
+  appendAuthenticatorQr(card,factor);
   codeForm(card, status, 'Einrichtung bestätigen', async code => {
     const result = await client.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
     if (result.error) throw result.error;
@@ -483,4 +461,84 @@ export async function renderAuth(container, onAuthenticated) {
       card.append(button('Erneut versuchen', () => { void renderAuth(container, onAuthenticated); }, true));
     }
   }
+}
+
+function appendAuthenticatorQr(card,factor) {
+  const qr = node('img', 'auth-qr');
+  const suppliedQr = factor.totp?.qr_code || '';
+  if (suppliedQr.startsWith('data:image/svg+xml')) {
+    const comma = suppliedQr.indexOf(',');
+    if (suppliedQr.slice(0, comma).includes(';base64')) qr.src = suppliedQr;
+    else {
+      const content = suppliedQr.slice(comma + 1);
+      let svg = content;
+      try { svg = decodeURIComponent(content); } catch { /* Unkodiertes SVG der SDK. */ }
+      qr.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    }
+  }
+  else if (suppliedQr.trim().startsWith('<svg')) qr.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(suppliedQr)}`;
+  else throw new Error('Der QR-Code konnte nicht angezeigt werden.');
+  qr.alt = 'QR-Code zum Einrichten des Spielhafen-Authenticators';
+  qr.width = 240;
+  qr.height = 240;
+  card.append(qr);
+  const manual = node('details');
+  manual.append(node('summary', '', 'Manuell in der App einrichten'));
+  manual.append(node('p', '', 'Typ: zeitbasiert (TOTP). Schlüssel:'));
+  manual.append(node('code', 'auth-secret', factor.totp.secret));
+  card.append(manual);
+}
+
+// Ein weiteres Handy bekommt seinen eigenen Faktor; bestätigte Geräte bleiben erhalten.
+export async function renderAdditionalAuthenticator(container) {
+  const ownGeneration=generation;
+  const visible=()=>container.isConnected && generation===ownGeneration;
+  const pendingKey='spielhafen-additional-pending-factor';
+  const status=node('p','auth-status');status.setAttribute('role','status');
+  const intro=node('p','panel-intro','Füge ein weiteres Handy für euer gemeinsames Konto hinzu. Beim Anmelden wählt jeder seinen eigenen Authenticator.');
+  container.replaceChildren(intro,status);
+  try {
+    await requireSession();if(!visible())return;
+    const listed=await client.auth.mfa.listFactors();if(listed.error)throw listed.error;
+    if(!visible())return;
+    const names=verifiedFactors(listed.data).map(f=>f.friendly_name||'Spielhafen Authenticator');
+    container.append(node('p','panel-intro','Eingerichtet: '+names.join(', ')));
+    const form=node('form','auth-form');
+    const name=field(form,'Name des weiteren Geräts',{type:'text',maxLength:60,placeholder:'Zum Beispiel Florens – Handy'});
+    const start=button('Weiteren Authenticator hinzufügen');start.type='submit';form.append(start);container.append(form);
+    async function clearOwnPending() {
+      const id=tabStorage.getItem(pendingKey);if(!id)return;
+      const factors=await client.auth.mfa.listFactors();if(factors.error)throw factors.error;
+      if(factors.data.all?.some(f=>f.id===id&&f.status==='unverified')) {
+        const removed=await client.auth.mfa.unenroll({factorId:id});if(removed.error)throw removed.error;
+      }
+      tabStorage.removeItem(pendingKey);
+    }
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();if(start.disabled||!form.reportValidity())return;
+      start.disabled=true;status.textContent='Authenticator wird vorbereitet …';
+      try {
+        await requireSession();if(!visible())return;
+        await clearOwnPending();if(!visible())return;
+        const enrolled=await client.auth.mfa.enroll({factorType:'totp',friendlyName:name.value.trim()});
+        if(enrolled.error)throw enrolled.error;
+        tabStorage.setItem(pendingKey,enrolled.data.id);
+        if(!visible())return;
+        const box=node('div');appendAuthenticatorQr(box,enrolled.data);
+        box.prepend(node('p','panel-intro','Dein Kollege scannt diesen QR-Code in seiner Authenticator-App und gibt danach den angezeigten Code ein.'));
+        form.hidden=true;status.textContent='';container.append(box);
+        codeForm(box,status,'Weiteres Gerät bestätigen',async code=>{
+          await requireSession();if(!visible())return;
+          const verified=await client.auth.mfa.challengeAndVerify({factorId:enrolled.data.id,code});
+          if(verified.error)throw verified.error;
+          tabStorage.removeItem(pendingKey);
+          if(visible()){box.replaceChildren();form.remove();container.append(node('p','notice','Das weitere Gerät ist eingerichtet. Beide Authenticator funktionieren für euer gemeinsames Konto.'));}
+        });
+        box.append(button('Abbrechen',async()=>{
+          try{await requireSession();await clearOwnPending();if(visible())await renderAdditionalAuthenticator(container);}
+          catch{if(visible())status.textContent='Der Versuch konnte nicht beendet werden. Bitte erneut anmelden.';}
+        },true));
+      }catch(error){if(visible()){status.textContent=errorText(error,'Die Einrichtung ist fehlgeschlagen. Prüfe den Gerätenamen und versuche es erneut.');start.disabled=false;}}
+    });
+  } catch {if(visible())status.textContent='Bitte melde dich erneut mit deinem Authenticator an.';}
 }

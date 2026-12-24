@@ -233,3 +233,6 @@ td,th{padding-inline:8px}
 .auth-qr{display:block;width:240px;max-width:100%;margin:18px auto}
 .auth-secret{overflow-wrap:anywhere;display:block;padding:12px;background:var(--soft);border-radius:7px;font-size:12px}
 .auth-card details{font-size:11px;color:var(--muted)}
+
+.heading-tools{display:flex;align-items:center;gap:16px}.page-heading{align-items:center}.mobile-menu{white-space:nowrap}
+@media(max-width:750px){.page-heading{align-items:flex-start;flex-wrap:wrap}.heading-tools{width:100%;justify-content:space-between}}

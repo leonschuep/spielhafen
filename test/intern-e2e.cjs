@@ -192,6 +192,17 @@ async function main() {
     checked(s.summary.totals.revenue_cents === 155000 && s.summary.totals.received_cents === 155000, 'Umsatz und eingegangene Zahlungen müssen CHF 1550 betragen.');
 
     progress('Personenverrechnung bestätigt. Ungültige Eingaben und konkurrierende Abgaben werden geprüft.');
+    const giftBefore=s.summary.totals.gift;
+    s=await create('sale',{...salePayload,quantity:2,unit_price_cents:0,contact_id:null,contact_name:'Neuer Kollege E2E'});
+    checked(s.summary.totals.gift===giftBefore+2 && s.summary.totals.revenue_cents===155000,'0-CHF-Übergabe muss ein Geschenk ohne Verkaufsumsatz sein.');
+    checked(s.contacts.filter(c=>c.name==='Neuer Kollege E2E').length===1,'Neuer Kontakt muss direkt mit der Übergabe angelegt werden.');
+    const extraFactor=sdkData(await userClient.auth.mfa.enroll({factorType:'totp',friendlyName:'E2E zweites Handy'}),'Zweites Handy');
+    const extraTotp=new OTPAuth.TOTP({algorithm:'SHA1',digits:6,period:30,secret:OTPAuth.Secret.fromBase32(extraFactor.totp.secret)});
+    sdkData(await userClient.auth.mfa.challengeAndVerify({factorId:extraFactor.id,code:extraTotp.generate()}),'Zweites Handy bestätigen');
+    const allFactors=sdkData(await userClient.auth.mfa.listFactors(),'Geräte prüfen');
+    checked(allFactors.totp.filter(f=>f.status==='verified').length===2,'Beide Authenticator müssen bestätigt bleiben.');
+    token=sdkData(await userClient.auth.getSession(),'Sitzung nach zweitem Handy').session.access_token;
+
     const invalidDate = await call('POST', { body: { action: 'create', kind: 'sale', request_id: randomUUID(), payload: { ...salePayload, quantity: 1, sold_on: '2026-02-30' } } });
     checked(invalidDate.status === 400, 'Ein unmögliches Datum muss als Eingabefehler abgewiesen werden.');
     const overdrawn = await call('POST', { body: { action: 'create', kind: 'movement', request_id: randomUUID(), payload: { game_id: ids.game, batch_id: ids.batch, from_location_id: ids.basel, kind: 'gift', quantity: 9999, moved_on: day } } });

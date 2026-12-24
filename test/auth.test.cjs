@@ -12,8 +12,10 @@ const source = fs.readFileSync(path.join(__dirname, '../intern/auth.js'), 'utf8'
   .replace(/export async function /g, 'async function ');
 
 class Element {
-  constructor(tag) { this.tagName = tag; this.children = []; this.events = {}; this._text = ''; this.hidden = false; this.value = ''; }
+  constructor(tag) { this.tagName = tag; this.children = []; this.events = {}; this._text = ''; this.hidden = false; this.value = ''; this.isConnected = true; }
   append(...children) { this.children.push(...children); }
+  prepend(...children) { this.children.unshift(...children); }
+  remove() {}
   replaceChildren(...children) { this._text = ''; this.children = children; }
   set textContent(value) { this._text = value; this.children = []; }
   get textContent() { return this._text + this.children.map(child => child.textContent || '').join(''); }
@@ -68,7 +70,7 @@ async function harness(options = {}) {
     crypto: { randomUUID: () => 'example-random-id' },
     setTimeout: () => 1, clearTimeout() {}, URL, URLSearchParams, AbortSignal, Map, Date
   });
-  const auth = await vm.runInContext(`(async () => { ${source}\nreturn { requireSession, signOut, renderAuth }; })()`, context);
+  const auth = await vm.runInContext(`(async () => { ${source}\nreturn { requireSession, signOut, renderAuth, renderAdditionalAuthenticator }; })()`, context);
   return { auth, state, storage, container: new Element('main') };
 }
 
@@ -151,4 +153,26 @@ test('Geheime Konfiguration wird nicht an den Browser-SDK weitergegeben', async 
   const { auth, state } = await harness({ config: { url: 'https://test.supabase.co', anonKey: 'sb_secret_not-allowed' } });
   await assert.rejects(auth.requireSession());
   assert.equal(state.clientConfig, undefined);
+});
+
+test('Ein weiteres Gerät lässt bestehende bestätigte Faktoren bestehen',async()=>{
+ const h=await harness({factors:[{id:'leon',factor_type:'totp',status:'verified',friendly_name:'Leon'}]});
+ await h.auth.renderAdditionalAuthenticator(h.container);
+ const form=descendants(h.container).find(n=>n.tagName==='form');
+ descendants(form).find(n=>n.tagName==='input').value='Florens';
+ await form.events.submit({preventDefault(){}});
+ assert.equal(h.state.removals.length,0);
+ assert.ok(descendants(h.container).some(n=>n.tagName==='img'));
+ const codeForm=descendants(h.container).filter(n=>n.tagName==='form')[1];
+ descendants(codeForm).find(n=>n.tagName==='input').value='123456';
+ await codeForm.events.submit({preventDefault(){}});
+ assert.equal(h.state.verified[0].factorId,'new-factor');
+ assert.equal(h.state.removals.length,0);
+ assert.match(h.container.textContent,/weitere Gerät ist eingerichtet/);
+ assert.equal(descendants(h.container).filter(n=>n.tagName==='img').length,0);
+});
+test('Zusätzliches Gerät ist ohne bestätigten zweiten Faktor gesperrt',async()=>{
+ const h=await harness({level:'aal1'});await h.auth.renderAdditionalAuthenticator(h.container);
+ assert.equal(descendants(h.container).filter(n=>n.tagName==='form').length,0);
+ assert.equal(h.state.removals.length,0);
 });

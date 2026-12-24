@@ -168,8 +168,23 @@ async function mutate(user,body) {
     if(seen.rowCount){ensure(seen.rows[0].digest===digest,'Diese Vorgangsnummer wurde bereits anders verwendet.');await db.query('commit');return state(getPool());}
     let before=null,after=null;let id=body.id?uuid(body.id):null;let kind=body.kind;
     if(body.action==='create') {
-      after=await create(db,kind,body.payload || {});id=after.id;
-      const p=body.payload || {};
+      let p={...(body.payload || {})};
+      if(['sale','movement'].includes(kind)&&!p.contact_id&&p.contact_name) {
+        const name=text(p.contact_name,'Kontaktname',160);
+        const found=await db.query(`select id from ${SCHEMA}.contacts where lower(name)=lower($1) limit 1`,[name]);
+        if(found.rowCount)p.contact_id=found.rows[0].id;
+        else {
+          const contact=await create(db,'contact',{name,type:'person'});p.contact_id=contact.id;
+          await audit(db,user,'create','contact',contact.id,null,contact);
+        }
+      }
+      // Kostenlose Übergaben bleiben in der Statistik Geschenke statt Verkäufe.
+      if(kind==='sale'&&p.unit_price_cents===0) {
+        ensure(p.delivered!==false,'Ein Geschenk bitte erst bei der Übergabe erfassen.');
+        ensure(!p.first_payment_cents,'Ein Geschenk hat keine Zahlung.');
+        p={...p,kind:'gift',from_location_id:p.location_id,moved_on:p.sold_on};kind='movement';
+      }
+      after=await create(db,kind,p);id=after.id;
       if(kind==='sale' && p.first_payment_cents) {
         const payment=await create(db,'payment',{sale_id:id,amount_cents:p.first_payment_cents,account_id:p.account_id,paid_on:p.paid_on||after.sold_on});
         await audit(db,user,'create','payment',payment.id,null,payment);

@@ -21,6 +21,10 @@ Der QR-Code und der manuelle Einrichtungsschlüssel sind vertraulich. Verwahrt e
 
 Wenn Passwort oder Authenticator verloren gehen, nutzt «Zugang wiederherstellen» und wendet euch an die Person, die den Zugang administriert. Ein verlorener Authenticator muss gegebenenfalls zusätzlich zurückgesetzt werden; ein neuer Passwortlink ersetzt diesen Schritt nicht.
 
+### Ein weiteres Handy einrichten
+
+Meldet euch zuerst mit dem bestehenden Authenticator an. Öffnet **Verwaltung → Authenticator**, tragt beispielsweise «Florens – Handy» ein und wählt «Weiteren Authenticator hinzufügen». Dein Kollege scannt den neuen QR-Code in seiner TOTP-App und bestätigt mit dem Code seines Handys. Der bisherige Authenticator bleibt erhalten. Beim nächsten Login verwendet ihr beide «ahoi@spielhafen.ch» und das gemeinsame Passwort; im Feld «Authenticator auswählen» wählt jeder sein Gerät.
+
 ## 2. Euer Anfangsstand
 
 Für **Speed Up** ist ein Anfangsbestand von **1'000 Exemplaren im «Depot Lörrach»** vorgesehen. Die Charge trägt den Erfassungsstand vom 24.12.2026. Dieses Datum ist ein Startpunkt für die Übersicht und kein nachträglich belegtes Produktionsdatum.
@@ -57,22 +61,17 @@ Hat beispielsweise Leons Mutter eine Depotgebühr bezahlt, legt sie zuerst unter
 
 Sind Produktion, Transport, Depot, Zoll und alle weiteren zugehörigen Kosten erfasst, könnt ihr die Charge unter «Spiele & Produktion» bearbeiten und «Alle Kosten dieser Charge sind vollständig erfasst» aktivieren. Später hinzugekommene Kosten könnt ihr weiter ergänzen; prüft dann die Kennzeichnung erneut.
 
-## 5. Die Spiele von Lörrach nach Hause bringen
+## 5. Lagerbestand und Lagerwechsel
 
-Die Abholung ist eine **Umlagerung**, keine weitere Produktion:
+Der bestätigte Anfangsbestand ist verteilt auf **960 Speed Up bei Florens** und **40 bei Leon**. Die Gesamtproduktion bleibt 1’000.
 
-1. Öffnet **«Bestand & Abgaben» → «Spiele abgeben / umlagern»**.
-2. Wählt «Umlagerung», Datum, Spiel und Charge.
-3. Wählt als Ausgangsort «Depot Lörrach» und als Ziel «Bei uns».
-4. Tragt die tatsächlich abgeholte Stückzahl ein und speichert.
-
-Bei einer Umlagerung von 1'000 Stück sinkt der Bestand im Depot um 1'000 und steigt «Bei uns» um 1'000. Der Gesamtbestand und die Anzahl produzierter Spiele bleiben gleich. Bei mehreren Abholungen erfasst ihr jede Teilmenge einzeln. Zoll- oder Depotkosten erfasst ihr separat als Ausgabe.
+Unter «Spiele & Produktion» findet ihr den Lagerbestand und «Lagerort wechseln». Ein Lagerwechsel ändert den Gesamtbestand nicht. Neue Chargen können direkt «Zuhause Florens», «Zuhause Leon» oder «Orell Füssli» zugeordnet werden. Der Lagerort allein erzeugt keinen Verkauf: Verkäufe und Preise erfasst ihr separat.
 
 ## 6. Einen Verkauf mit späteren Teilzahlungen erfassen
 
 Unter **«Kontakte»** legt ihr einen Laden, Händler oder eine Privatperson an. Bei Orell Füssli ist als Eingabehilfe ein **Verlagsanteil von 58 %** vorgesehen. Diesen könnt ihr im Kontakt ändern. 58 % bedeutet hier euer Anteil am Richtverkaufspreis, nicht eure Gewinnmarge. Nach Abzug eurer Kosten ergibt sich ein anderer Gewinn.
 
-Unter **«Verkäufe & Zahlungen» → «Verkauf erfassen»**:
+Unter **«Verkäufe & Abgaben» → «Verkauf / Geschenk»**:
 
 1. Wählt Kontakt, Verkaufsdatum, Spiel, Charge und den Lagerort, aus dem ihr liefert.
 2. Tragt Menge und den **tatsächlich vereinbarten Stückpreis in CHF** ein. Kontrolliert den vorgeschlagenen Preis und den Gesamtbetrag. Der Verlagsanteil dient nur zur Preisvorbelegung; der gespeicherte Stückpreis ist massgeblich.
@@ -89,13 +88,11 @@ Auch wenn ein Kollege Leon privat bezahlt, bleibt es eine normale Kundenzahlung 
 
 ## 7. Geschenke, Eigenbedarf und beschädigte Spiele
 
-Unter **«Bestand & Abgaben» → «Spiele abgeben / umlagern»** wählt ihr «Geschenk», «Eigenbedarf» oder «Beschädigt / verloren».
+Geschenke erfasst ihr unter **«Verkäufe & Abgaben» → «Verkauf / Geschenk»** mit **0 CHF Stückpreis**. Sie werden als Geschenk gespeichert und erhöhen nicht die Anzahl verkaufter Spiele. Ein Geschenk wird bei der tatsächlichen Übergabe erfasst.
 
-Gebt Datum, Spiel, Charge, Ausgangslager und Menge an. Bei Geschenken könnt ihr den Empfänger als Kontakt auswählen. Die Menge verlässt euren Bestand; es entsteht kein Verkaufsumsatz. Die anteiligen Stückkosten werden in der internen Ergebniskalkulation berücksichtigt.
+Wählt beim Kontakt «Neuen Kontakt eintragen …», wenn der Empfänger noch fehlt, und schreibt den Namen direkt ins Formular. Der Kontakt wird gemeinsam mit der Abgabe angelegt. Bestehende Kontakte könnt ihr auswählen.
 
-Verkauft ihr ein Spiel für einen reduzierten Preis, erfasst ihr dagegen einen Verkauf mit diesem Stückpreis.
-
-Unter «Kontakte» → «Verlauf» seht ihr die Verkäufe, Geschenke und Zahlungseingänge für eine Person oder einen Laden.
+Für Eigenbedarf oder beschädigte/verlorene Spiele nutzt ihr «Eigenbedarf / Schaden» im gleichen Bereich. Der Lagerbestand wird jeweils angepasst; es entsteht kein Umsatz.
 
 ## 8. Private Vorleistungen und Geld weitergeben
 
