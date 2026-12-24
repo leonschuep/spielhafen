@@ -1,0 +1,578 @@
+/* Spielhafen Intern – Oberfläche ohne Framework.
+   Alle Buchungen werden vom geschützten Server geprüft und gemeinsam gespeichert. */
+import { requireSession, signOut, renderAuth } from './auth.js';
+
+const $ = selector => document.querySelector(selector);
+const lists = ['games','batches','locations','contacts','accounts','categories','sales','movements','payments','expenses','expense_payments','transfers','documents','audit'];
+let state = null;
+let currentView = 'overview';
+let requestNumber = 0;
+let busy = false;
+let toastTimer;
+const filters = { game_id: '', from: '', to: '', search: '' };
+const money = cents => new Intl.NumberFormat('de-CH', { style: 'currency', currency: 'CHF' }).format(Number(cents || 0) / 100);
+const count = value => new Intl.NumberFormat('de-CH').format(Number(value || 0));
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const dateText = value => value ? new Intl.DateTimeFormat('de-CH').format(new Date(String(value).slice(0,10) + 'T12:00:00')) : '—';
+const amountInput = cents => cents === null || cents === undefined ? '' : (Number(cents) / 100).toFixed(2);
+const nameOf = (collection, id) => state?.[collection]?.find(item => item.id === id)?.name || (id ? 'Nicht mehr verfügbar' : '—');
+const active = rows => (rows || []).filter(row => !row.voided_at);
+const saleBalance = id => state?.summary?.sale_balances?.find(row => row.sale_id === id);
+const expenseBalance = id => state?.summary?.expense_balances?.find(row => row.expense_id === id);
+const movementNames = { gift:'Geschenk', own_use:'Eigenbedarf', damage:'Beschädigt / verloren', transfer:'Umlagerung', sale:'Verkauf', return:'Rücknahme' };
+const accountTypes = { business:'Geschäftskonto', person:'Privatperson', third_party:'Weitere Person' };
+const contactTypes = { retailer:'Laden / Händler', person:'Privatperson', other:'Sonstiger Kontakt' };
+const transferNames = { settlement:'Verrechnung / Rückerstattung', deposit:'Einlage', withdrawal:'Entnahme' };
+
+// Dynamische Texte werden ausschliesslich als Textknoten eingefügt.
+function el(tag, attrs = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [key,value] of Object.entries(attrs)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else if (key === 'checked' || key === 'disabled' || key === 'hidden' || key === 'required') node[key] = Boolean(value);
+    else if (key === 'value') node.value = value;
+    else if (key.startsWith('on') && typeof value === 'function') node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? '' : String(value));
+  }
+  for (const child of Array.isArray(children) ? children : [children]) {
+    if (child !== undefined && child !== null && child !== false) node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+function button(text, fn, style = 'button') { return el('button', { type:'button', class:style, onclick:fn }, text); }
+function tag(text, tone = '') { return el('span', { class:`badge ${tone}` }, text); }
+function notice(text, tone = '') { return el('p', { class:`notice ${tone}` }, text); }
+function toast(text) { clearTimeout(toastTimer); $('#toast').textContent=text; $('#toast').hidden=false; toastTimer=setTimeout(()=>$('#toast').hidden=true,4500); }
+function status(message = '', error = false) { $('#app-status').textContent=message; $('#app-status').classList.toggle('error',error); }
+function panel(title, intro, children = []) { return el('section',{class:'panel'},[el('h2',{},title),intro ? el('p',{class:'panel-intro'},intro) : null,...children]); }
+function empty(title, text, action) { return el('div',{class:'empty-state'},[el('h3',{},title),el('p',{},text),action]); }
+function actions(children) { return el('div',{class:'view-actions'},children); }
+function rowActions(children) { return el('div',{class:'row-actions'},children); }
+function metric(label, value, note = '', featured = false, negative = false) { return el('article',{class:`metric${featured?' featured':''}`},[el('p',{class:'metric-label'},label),el('p',{class:`metric-value${negative?' negative':''}`},value),note ? el('p',{class:'metric-note'},note) : null]); }
+function table(columns, rows, none = 'Noch keine Einträge vorhanden.') {
+  if (!rows.length) return empty('Hier ist noch Platz.',none);
+  const head=el('thead',{},el('tr',{},columns.map(c=>el('th',{scope:'col',class:c.numeric?'numeric':''},c.label))));
+  const body=el('tbody',{},rows.map(row=>el('tr',{},columns.map(c=>el('td',{class:c.numeric?'numeric':''},c.cell ? c.cell(row) : row[c.key] ?? '—')))));
+  return el('div',{class:'table-wrap'},el('table',{},[head,body]));
+}
+function searchable(row, extras = []) { return !filters.search || [JSON.stringify(row),...extras].join(' ').toLocaleLowerCase('de-CH').includes(filters.search.toLocaleLowerCase('de-CH')); }
+function inPeriod(value) { const d=String(value||'').slice(0,10); return (!filters.from||d>=filters.from)&&(!filters.to||d<=filters.to); }
+function forGame(row) { return !filters.game_id || row.game_id === filters.game_id; }
+function saleRows() { return active(state.sales).filter(row=>forGame(row)&&inPeriod(row.sold_on)&&searchable(row,[nameOf('contacts',row.contact_id),nameOf('games',row.game_id)])); }
+function expenseRows() { return active(state.expenses).filter(row=>forGame(row)&&inPeriod(row.incurred_on)&&searchable(row,[nameOf('categories',row.category_id),nameOf('contacts',row.contact_id),nameOf('games',row.game_id)])); }
+function movementRows() { return active(state.movements).filter(row=>forGame(row)&&inPeriod(row.moved_on)&&searchable(row,[nameOf('contacts',row.contact_id),nameOf('games',row.game_id),movementNames[row.kind]])); }
+function balanceTag(open, paid = 0) { return Number(open)<0 ? tag('Guthaben','amber') : Number(open)===0 ? tag('Bezahlt','green') : Number(paid)>0 ? tag('Teilbezahlt','amber') : tag('Offen','red'); }
+function paymentRows(collection, parentId, key) { return active(state[collection]).filter(row=>row[key]===parentId); }
+function displayEntity(kind,id) {
+  if (kind === 'expense') return state.expenses.find(r=>r.id===id)?.description || 'Ausgabe';
+  if (kind === 'sale') { const s=state.sales.find(r=>r.id===id); return s ? `${nameOf('contacts',s.contact_id)} · ${s.invoice_number||dateText(s.sold_on)}` : 'Verkauf'; }
+  if (kind === 'batch') return nameOf('batches',id);
+  return kind || 'Allgemein';
+}
+
+async function api(body, query = {}) {
+  const session = await requireSession();
+  const params = new URLSearchParams(query);
+  const response = await fetch(`/api/intern${params.size?'?'+params:''}`, {
+    method:body?'POST':'GET', cache:'no-store',
+    headers:{Authorization:`Bearer ${session.access_token}`,...(body?{'Content-Type':'application/json'}:{})},
+    ...(body?{body:JSON.stringify(body)}:{})
+  });
+  if (!response.ok) {
+    let message='Das hat leider nicht geklappt. Bitte versuche es erneut.';
+    try { const data=await response.json(); message=data.message||data.error||message; } catch {}
+    if (response.status===401) window.dispatchEvent(new CustomEvent('intern:auth-required'));
+    throw new Error(message);
+  }
+  return response.json();
+}
+function normalized(data) {
+  const result=data.state||data;
+  for (const list of lists) if (!Array.isArray(result[list])) result[list]=[];
+  result.summary ||= {};
+  return result;
+}
+async function loadState() {
+  const number=++requestNumber;
+  status('Daten werden geladen …');
+  $('#refresh-button').disabled=true;
+  try {
+    const data=await api(null,{action:'state',...(filters.game_id?{game_id:filters.game_id}:{}),...(filters.from?{from:filters.from}:{}),...(filters.to?{to:filters.to}:{})});
+    if (number!==requestNumber) return;
+    state=normalized(data);syncGameFilter();renderView();status();
+  } catch(error) { if(number===requestNumber)status(error.message,true); }
+  finally { if(number===requestNumber)$('#refresh-button').disabled=false; }
+}
+async function mutate(body) {
+  if(busy)throw new Error('Ein Eintrag wird gerade gespeichert. Bitte kurz warten.');
+  busy=true;
+  try {
+    await api({...body,request_id:crypto.randomUUID()});
+    await loadState();
+  } finally { busy=false; }
+}
+function syncGameFilter() {
+  const select=$('#game-filter');select.replaceChildren(el('option',{value:''},'Alle Spiele'),...state.games.filter(g=>g.active!==false).map(g=>el('option',{value:g.id},g.name)));
+  select.value=filters.game_id;
+}
+
+const views = [
+  ['overview','◈','Übersicht','UNSER VERLAG','Die wichtigsten Zahlen und die nächsten Schritte.'],
+  ['games','▤','Spiele & Produktion','DIE GRUNDLAGE','Spiele und Produktionschargen an einem Ort.'],
+  ['stock','▧','Bestand & Abgaben','KARTEN IM UMLAUF','Bestände verschieben, verschenken oder für den Eigenbedarf erfassen.'],
+  ['sales','↗','Verkäufe & Zahlungen','EINNAHMEN','Verkäufe, Teilzahlungen und offene Kundenbeträge.'],
+  ['expenses','↙','Ausgaben','KOSTEN','Betriebskosten und dazugehörige Zahlungen.'],
+  ['contacts','◉','Kontakte','MENSCHEN & LÄDEN','Wer schon Spiele erhalten hat und welche Beträge noch offen sind.'],
+  ['accounts','⇄','Konten & Verrechnung','GEMEINSAM FINANZIERT','Private Auslagen und erhaltenes Verkaufsgeld nachvollziehbar verrechnen.'],
+  ['documents','▱','Belege','PRIVATE DOKUMENTE','Rechnungen, Belegfotos und Produktionsunterlagen.'],
+  ['settings','⚙','Verwaltung','GUT ORGANISIERT','Kategorien, Lagerorte, Datenexport und Änderungsverlauf.']
+];
+function selectView(view) {currentView=view;closeMenu();renderView();}
+function renderView() {
+  if(!state)return;
+  const view=views.find(v=>v[0]===currentView)||views[0];
+  $('#view-title').textContent=view[2];$('#view-eyebrow').textContent=view[3];$('#view-description').textContent=view[4];
+  document.title=`${view[2]} | Spielhafen Intern`;
+  document.querySelectorAll('.nav-item').forEach(b=>b.setAttribute('aria-current',b.dataset.view===currentView?'page':'false'));
+  const output={overview:renderOverview,games:renderGames,stock:renderStock,sales:renderSales,expenses:renderExpenses,contacts:renderContacts,accounts:renderAccounts,documents:renderDocuments,settings:renderSettings}[currentView]();
+  $('#view-content').replaceChildren(...(Array.isArray(output)?output:[output]));
+}
+function renderOverview() {
+  const t=state.summary.totals||{};
+  const rows=state.summary.sale_balances||[];
+  const openSales=rows.filter(r=>r.open_cents>0).map(b=>({sale:state.sales.find(s=>s.id===b.sale_id),...b})).filter(r=>r.sale&&!r.sale.voided_at).filter(r=>searchable(r,[nameOf('contacts',r.sale.contact_id)]));
+  const pendingCosts=state.summary.provisional_costs??t.provisional_costs;
+  return [
+    el('div',{class:'action-tiles'},[
+      button('Kosten erfassen',()=>showEntry('expense'),'action-tile'),
+      button('Spiele abgeben',()=>showEntry('movement'),'action-tile'),
+      button('Zahlung erhalten',()=>showEntry('payment'),'action-tile')
+    ]),
+    el('div',{class:'metric-grid'},[
+      metric('Verkaufsumsatz',money(t.revenue_cents),'Erfasste Verkäufe, unabhängig vom Zahlungseingang.',true),
+      metric('Kalkuliertes Ergebnis',money(t.estimated_result_cents),'Interne Kalkulation mit Stückkosten und übrigen Ausgaben.',false,t.estimated_result_cents<0),
+      metric('Zahlungsüberschuss',money(t.cash_surplus_cents),'Kundenzahlungen minus bezahlte Betriebsausgaben.',false,t.cash_surplus_cents<0),
+      metric('Von Kunden erhalten',money(t.received_cents),'Tatsächlich erfasste Zahlungseingänge.'),
+      metric('Bei Kunden noch offen',money(t.open_receivables_cents),'Offene Beträge zum gewählten Enddatum.'),
+      metric('Erfasste Kosten',money(t.expenses_cents),`Davon bezahlt: ${money(t.paid_expenses_cents)}`)
+    ]),
+    pendingCosts ? notice('Die Stückkosten sind vorläufig: Bei mindestens einer Charge sind noch nicht alle Kosten erfasst. Ergänzt beispielsweise Zoll und Depotgebühren, bevor ihr die Kosten als vollständig markiert.','warning') : null,
+    el('div',{class:'stat-strip'},[
+      metric('Produziert',count(t.produced)),metric('Eigener Bestand',count(t.stock),'Einschliesslich Depot.'),metric('Verkauft & übergeben',count(t.sold)),metric('Verschenkt',count(t.gift)),metric('Eigenbedarf',count(t.own_use))
+    ].map(node=>{node.className='';return node;})),
+    el('div',{class:'dashboard-columns'},[
+      panel('Offene Kundenbeträge','Mehrere Zahlungen können zu derselben Rechnung gehören.',[
+        table([{label:'Kontakt',cell:r=>nameOf('contacts',r.sale.contact_id)},{label:'Offen',numeric:true,cell:r=>money(r.open_cents)},{label:'',cell:r=>button('Ansehen',()=>showSale(r.sale.id),'text-button')}],openSales.slice(0,6),'Aktuell sind keine Kundenbeträge offen.')
+      ]),
+      panel('Bestand nach Lagerort','Depot und eigener Lagerort werden getrennt geführt.',[
+        stockTable((state.summary.stock||[]).filter(r=>r.quantity!==0&&searchable(r,[nameOf('games',r.game_id),nameOf('locations',r.location_id)])))
+      ])
+    ]),
+    notice('Der Zahlungsüberschuss ist kein Bankkontostand. Private Einlagen, Entnahmen und Rückerstattungen werden separat erfasst. Bestandszahlen und offene Beträge zeigen den Stand zum Enddatum; Umsatz und Zahlungen beziehen sich auf den gewählten Zeitraum.')
+  ].filter(Boolean);
+}
+function stockTable(rows) {
+  return table([{label:'Spiel',cell:r=>nameOf('games',r.game_id)},{label:'Ort',cell:r=>nameOf('locations',r.location_id)},{label:'Charge',cell:r=>nameOf('batches',r.batch_id)},{label:'Stück',numeric:true,cell:r=>count(r.quantity)}],rows,'Noch kein Bestand erfasst. Eine Produktionscharge legt den ersten Bestand an.');
+}
+function renderGames() {
+  const games=state.games.filter(g=>searchable(g)&&(!filters.game_id||g.id===filters.game_id));
+  const batches=active(state.batches).filter(b=>forGame(b)&&searchable(b,[nameOf('games',b.game_id),nameOf('locations',b.location_id)]));
+  return [actions([button('+ Spiel anlegen',()=>showEntry('game')),button('+ Produktionscharge',()=>showEntry('batch'),'button secondary')]),
+    panel('Unsere Spiele','Der Richtverkaufspreis dient als Vorschlag für Händlerpreise. Der tatsächliche Verkaufspreis bleibt frei.',[
+      table([{label:'Spiel',key:'name'},{label:'Richtverkaufspreis',numeric:true,cell:g=>money(g.retail_price_cents)},{label:'Status',cell:g=>tag(g.active===false?'Inaktiv':'Aktiv',g.active===false?'':'green')},{label:'',cell:g=>button('Bearbeiten',()=>showEntry('game',g,g.id),'text-button')}],games)
+    ]),
+    panel('Produktionschargen','Eine neue Charge erhöht Produktion und Bestand genau einmal. Eine spätere Umlagerung ist keine neue Produktion.',[
+      table([{label:'Charge',cell:b=>el('span',{},[b.name,el('small',{class:'cell-note'},nameOf('games',b.game_id))])},{label:'Produziert',numeric:true,cell:b=>count(b.quantity)},{label:'Datum',cell:b=>dateText(b.produced_on)},{label:'Anfangsort',cell:b=>nameOf('locations',b.location_id)},{label:'Kosten',cell:b=>tag(b.costs_complete?'Vollständig':'Vorläufig',b.costs_complete?'green':'amber')},{label:'',cell:b=>rowActions([button('Details',()=>showBatch(b.id),'text-button'),button('Bearbeiten',()=>showEntry('batch',b,b.id),'text-button')])}],batches)
+    ])
+  ];
+}
+function renderStock() {
+  const rows=(state.summary.stock||[]).filter(r=>r.quantity!==0&&searchable(r,[nameOf('games',r.game_id),nameOf('batches',r.batch_id),nameOf('locations',r.location_id)]));
+  return [actions([button('+ Spiele abgeben / umlagern',()=>showEntry('movement')),button('+ Verkauf erfassen',()=>showEntry('sale'),'button secondary')]),
+    panel('Eigener Lagerbestand','Abgaben werden bei der tatsächlichen Übergabe vom ausgewählten Lagerort abgezogen.',[stockTable(rows)]),
+    panel('Geschenke, Eigenbedarf & Umlagerungen','Verkäufe findet ihr im Bereich «Verkäufe & Zahlungen».',[
+      table([{label:'Datum',cell:r=>dateText(r.moved_on)},{label:'Art',cell:r=>movementNames[r.kind]||r.kind},{label:'Spiel / Charge',cell:r=>el('span',{},[nameOf('games',r.game_id),el('small',{class:'cell-note'},nameOf('batches',r.batch_id))])},{label:'Stück',numeric:true,cell:r=>count(r.quantity)},{label:'Von → nach',cell:r=>`${nameOf('locations',r.from_location_id)} → ${r.to_location_id?nameOf('locations',r.to_location_id):nameOf('contacts',r.contact_id)}`},{label:'Notiz',cell:r=>el('span',{class:'cell-note'},r.note||'—')},{label:'',cell:r=>button('Stornieren',()=>showVoid('movement',r.id),'text-button danger')}],movementRows().sort((a,b)=>String(b.moved_on).localeCompare(a.moved_on)))
+    ])
+  ];
+}
+function renderSales() {
+  const rows=saleRows().sort((a,b)=>String(b.sold_on).localeCompare(a.sold_on));
+  const payments=active(state.payments).filter(p=>{const s=state.sales.find(s=>s.id===p.sale_id);return s&&forGame(s)&&inPeriod(p.paid_on)&&searchable(p,[nameOf('contacts',s.contact_id),nameOf('accounts',p.account_id)]);});
+  return [actions([button('+ Verkauf erfassen',()=>showEntry('sale')),button('+ Zahlung erhalten',()=>showEntry('payment'),'button secondary')]),
+    panel('Verkäufe','Ein Verkauf kann mehrere Teilzahlungen haben. Der Bestand wird bei Übergabe einmalig reduziert.',[
+      table([{label:'Datum',cell:s=>dateText(s.sold_on)},{label:'Kontakt',cell:s=>el('span',{},[nameOf('contacts',s.contact_id),el('small',{class:'cell-note'},s.invoice_number||'')])},{label:'Spiel',cell:s=>nameOf('games',s.game_id)},{label:'Stück',numeric:true,cell:s=>count(s.quantity)},{label:'Umsatz',numeric:true,cell:s=>money(s.total_cents)},{label:'Offen',numeric:true,cell:s=>money(saleBalance(s.id)?.open_cents??s.total_cents)},{label:'Status',cell:s=>el('span',{},[balanceTag(saleBalance(s.id)?.open_cents??s.total_cents,saleBalance(s.id)?.paid_cents),el('small',{class:'cell-note'},s.delivered?'Übergeben':'Noch zu liefern')])},{label:'',cell:s=>button('Öffnen',()=>showSale(s.id),'text-button')}],rows,'Erfasst euren ersten Verkauf mit Menge, Kontakt und vereinbartem Stückpreis.')
+    ]),
+    panel('Erhaltene Zahlungen','Auch privat erhaltenes Verkaufsgeld wird hier dem richtigen Konto zugeordnet.',[
+      table([{label:'Datum',cell:p=>dateText(p.paid_on)},{label:'Verkauf',cell:p=>displayEntity('sale',p.sale_id)},{label:'Erhalten auf',cell:p=>nameOf('accounts',p.account_id)},{label:'Betrag',numeric:true,cell:p=>money(p.amount_cents)},{label:'',cell:p=>button('Stornieren',()=>showVoid('payment',p.id),'text-button danger')}],payments.sort((a,b)=>String(b.paid_on).localeCompare(a.paid_on)))
+    ])
+  ];
+}
+function renderExpenses() {
+  const rows=expenseRows().sort((a,b)=>String(b.incurred_on).localeCompare(a.incurred_on));
+  return [actions([button('+ Kosten erfassen',()=>showEntry('expense')),button('+ Ausgabe bezahlen',()=>showEntry('expense_payment'),'button secondary')]),
+    panel('Ausgaben','Produktion, Transport, Zoll und Depotkosten können einer Charge zugeordnet werden. Allgemeine Kosten bleiben beim Verlag.',[
+      table([{label:'Datum',cell:e=>dateText(e.incurred_on)},{label:'Beschreibung',cell:e=>el('span',{},[e.description,el('small',{class:'cell-note'},nameOf('categories',e.category_id))])},{label:'Spiel',cell:e=>e.game_id?nameOf('games',e.game_id):'Allgemeiner Verlag'},{label:'Betrag',numeric:true,cell:e=>money(e.amount_cents)},{label:'Offen',numeric:true,cell:e=>money(expenseBalance(e.id)?.open_cents??e.amount_cents)},{label:'Status',cell:e=>balanceTag(expenseBalance(e.id)?.open_cents??e.amount_cents,expenseBalance(e.id)?.paid_cents)},{label:'',cell:e=>button('Öffnen',()=>showExpense(e.id),'text-button')}],rows,'Die ungefähren bisherigen Produktionskosten wurden nicht vorgebucht. Erfasst hier die tatsächlichen CHF-Beträge.')
+    ])
+  ];
+}
+function renderContacts() {
+  return [actions([button('+ Kontakt anlegen',()=>showEntry('contact'))]),panel('Kontakte','Ein Name genügt. Der Händleranteil ist eine änderbare Eingabehilfe, kein verbindlicher Verkaufspreis.',[
+    table([{label:'Name',key:'name'},{label:'Art',cell:c=>contactTypes[c.type]||c.type},{label:'Verlagsanteil',cell:c=>c.share_bps!==null&&c.share_bps!==undefined?`${Number(c.share_bps)/100} %`:'—'},{label:'Offen',numeric:true,cell:c=>money(active(state.sales).filter(s=>s.contact_id===c.id).reduce((sum,s)=>sum+Number(saleBalance(s.id)?.open_cents??s.total_cents),0))},{label:'',cell:c=>rowActions([button('Verlauf',()=>showContact(c.id),'text-button'),button('Bearbeiten',()=>showEntry('contact',c,c.id),'text-button')])}],state.contacts.filter(c=>searchable(c)))
+  ])];
+}
+function renderAccounts() {
+  const balances=state.summary.account_balances||[];
+  const cards=state.accounts.filter(a=>searchable(a)).map(a=>{
+    const b=balances.find(b=>b.account_id===a.id)||{};const balance=Number(b.balance_cents||0);
+    const label=a.type==='business'?'Geschäftskonto · erfasste Bewegungen':balance>0?'Der Verlag schuldet dieser Person Geld.':balance<0?'Diese Person hält noch Geld für den Verlag.':'Aktuell ausgeglichen.';
+    return el('article',{class:'account-card'},[el('h3',{},a.name),el('p',{class:'muted'},accountTypes[a.type]||a.type),el('p',{class:'balance'},a.type==='business'?'—':money(Math.abs(balance))),el('p',{class:'explanation'},label),el('div',{class:'balance-list'},[
+      el('div',{},[el('span',{},'Betriebsausgaben bezahlt'),el('strong',{},money(b.paid_expenses_cents))]),el('div',{},[el('span',{},'Verkaufsgeld erhalten'),el('strong',{},money(b.received_sales_cents))]),el('div',{},[el('span',{},'Verrechnung ausgehend'),el('strong',{},money(b.settlement_out_cents))]),el('div',{},[el('span',{},'Verrechnung eingehend'),el('strong',{},money(b.settlement_in_cents))])
+    ]),button('Bearbeiten',()=>showEntry('account',a,a.id),'text-button')]);
+  });
+  return [actions([button('+ Verrechnung / Geldbewegung',()=>showEntry('transfer')),button('+ Konto / Person',()=>showEntry('account'),'button secondary')]),
+    notice('Eine Rückzahlung privater Auslagen ist keine zweite Betriebsausgabe. Einlagen und Entnahmen sind kein Verkaufsumsatz. Ohne bestätigten Anfangssaldo zeigen wir keinen Bankkontostand.'),
+    el('div',{class:'account-grid'},cards),
+    panel('Verrechnungen, Einlagen & Entnahmen','Geldbewegungen zwischen Geschäftskonto und Personen.',[
+      table([{label:'Datum',cell:t=>dateText(t.transferred_on)},{label:'Art',cell:t=>transferNames[t.kind]||t.kind},{label:'Von',cell:t=>nameOf('accounts',t.from_account_id)},{label:'An',cell:t=>nameOf('accounts',t.to_account_id)},{label:'Betrag',numeric:true,cell:t=>money(t.amount_cents)},{label:'Notiz',cell:t=>el('span',{class:'cell-note'},t.note||'—')},{label:'',cell:t=>button('Stornieren',()=>showVoid('transfer',t.id),'text-button danger')}],active(state.transfers).filter(t=>inPeriod(t.transferred_on)&&searchable(t,[nameOf('accounts',t.from_account_id),nameOf('accounts',t.to_account_id)])))
+    ])
+  ];
+}
+function renderDocuments() {
+  return [actions([button('+ Beleg hochladen',()=>showUpload())]),panel('Private Belege','PDF, JPG, PNG oder WebP · maximal 3 MB pro Datei. Belege können mit einer Ausgabe, einem Verkauf oder einer Charge verknüpft werden.',[
+    table([{label:'Datei',cell:d=>el('span',{},[d.name,el('small',{class:'cell-note'},`${(Number(d.size||0)/1024).toFixed(0)} KB · ${d.mime||''}`)])},{label:'Zugeordnet zu',cell:d=>displayEntity(d.entity_kind,d.entity_id)},{label:'Hochgeladen',cell:d=>dateText(d.created_at)},{label:'',cell:d=>button('Herunterladen',()=>downloadDocument(d),'text-button')}],state.documents.filter(d=>searchable(d,[displayEntity(d.entity_kind,d.entity_id)])))
+  ])];
+}
+function renderSettings() {
+  return [
+    panel('Kostenkategorien','Aktivierte Stückkosten-Kategorien gehen in die Kalkulation der zugeordneten Produktionscharge ein.',[
+      actions([button('+ Kategorie',()=>showEntry('category'),'button secondary small')]),
+      table([{label:'Kategorie',key:'name'},{label:'Zu Stückkosten zählen',cell:c=>tag(c.capitalized?'Ja':'Nein',c.capitalized?'green':'')},{label:'',cell:c=>button('Bearbeiten',()=>showEntry('category',c,c.id),'text-button')}],state.categories.filter(c=>searchable(c)))
+    ]),
+    panel('Lagerorte','Eine Umlagerung verändert den Gesamtbestand nicht.',[
+      actions([button('+ Lagerort',()=>showEntry('location'),'button secondary small')]),
+      table([{label:'Lagerort',key:'name'},{label:'',cell:l=>button('Bearbeiten',()=>showEntry('location',l,l.id),'text-button')}],state.locations.filter(l=>searchable(l)))
+    ]),
+    panel('Datenexport','Ladet eure erfassten Daten herunter. Die Datensicherung enthält keine Belegdateien und keine Zugangsdaten.',[
+      el('div',{class:'export-list'},[button('Gesamte Daten als JSON',()=>exportJSON(),'button secondary'),button('Verkäufe als CSV',()=>exportCSV('sales'),'button secondary'),button('Ausgaben als CSV',()=>exportCSV('expenses'),'button secondary'),button('Bestand als CSV',()=>exportCSV('stock'),'button secondary')]),notice('Die Exporte unterstützen eure eigene Auswertung und die Zusammenarbeit mit einer Treuhandperson. Das kalkulierte Ergebnis ist eine interne Übersicht.')
+    ]),
+    panel('Änderungsverlauf','Gebuchte Vorgänge werden bei Korrekturen storniert und bleiben nachvollziehbar.',[
+      table([{label:'Zeitpunkt',cell:a=>a.created_at?new Intl.DateTimeFormat('de-CH',{dateStyle:'short',timeStyle:'short'}).format(new Date(a.created_at)):'—'},{label:'Aktion',cell:a=>a.action||a.kind||'Eintrag'},{label:'Bereich',cell:a=>a.entity_kind||a.entity_type||'—'},{label:'Notiz',cell:a=>el('span',{class:'cell-note'},a.reason||a.note||'—')}],state.audit.filter(a=>searchable(a)).slice(0,100),'Noch keine Änderungen vorhanden.')
+    ])
+  ];
+}
+
+// Gemeinsamer Formulargenerator: neue Felder können hier einfach ergänzt werden.
+const field = (name,label,type='text',extra={})=>({name,label,type,...extra});
+const collectionOptions = (name, label = r=>r.name) => state[name].filter(r=>!r.voided_at&&r.active!==false).map(r=>({value:r.id,label:label(r)}));
+const gameFields = [field('game_id','Spiel','select',{collection:'games',required:true}),field('batch_id','Charge','select',{collection:'batches',required:true})];
+function specs(kind, edit) {
+  const accountField=field('account_id','Erhalten auf Konto / bei Person','select',{collection:'accounts',required:true});
+  const paidDate=field('paid_on','Zahlungsdatum','date',{required:true,default:today()});
+  const defs={
+    game:{title:edit?'Spiel bearbeiten':'Spiel anlegen',fields:[field('name','Name des Spiels','text',{required:true,max:150}),field('retail_price_cents','Richtverkaufspreis in CHF','money',{required:true,default:'0.00'}),...(edit?[field('active','Spiel ist aktiv','checkbox',{default:true})]:[])]},
+    batch:{title:edit?'Charge bearbeiten':'Produktionscharge erfassen',fields:[field('game_id','Spiel','select',{collection:'games',required:true,locked:edit}),field('name','Name der Charge','text',{required:true,max:150,placeholder:'z. B. Erste Auflage'}),field('quantity','Produzierte Stückzahl','number',{required:true,locked:edit}),field('location_id','Erster Lagerort','select',{collection:'locations',required:true,locked:edit}),field('produced_on','Produktionsdatum','date'),field('costs_complete','Alle Kosten dieser Charge sind vollständig erfasst','checkbox',{help:'Erst aktivieren, wenn auch Transport, Zoll und weitere zugeordnete Kosten feststehen.'})]},
+    contact:{title:edit?'Kontakt bearbeiten':'Kontakt anlegen',fields:[field('name','Name / Laden / Händler','text',{required:true,max:150}),field('type','Art','select',{options:Object.entries(contactTypes).map(([value,label])=>({value,label})),default:'person'}),field('share_bps','Verlagsanteil am Richtverkaufspreis in %','percent',{help:'Optionaler Preisvorschlag, zum Beispiel 58 für Orell Füssli. Der konkrete Stückpreis bleibt beim Verkauf änderbar.'})]},
+    account:{title:edit?'Konto / Person bearbeiten':'Konto / Person anlegen',fields:[field('name','Name','text',{required:true,max:150}),field('type','Art','select',{options:Object.entries(accountTypes).map(([value,label])=>({value,label})),default:'person',locked:edit})]},
+    category:{title:edit?'Kategorie bearbeiten':'Kostenkategorie anlegen',fields:[field('name','Name der Kategorie','text',{required:true,max:100}),field('capitalized','Zu den Stückkosten der Charge zählen','checkbox',{help:'Beispielsweise Produktion, China-Transport oder Einfuhr. Allgemeine Werbung und Software bleiben gewöhnliche Verlagskosten.'})]},
+    location:{title:edit?'Lagerort bearbeiten':'Lagerort anlegen',fields:[field('name','Name des Lagerorts','text',{required:true,max:100})]},
+    movement:{title:'Spiele abgeben / umlagern',fields:[field('kind','Art der Bewegung','select',{options:Object.entries(movementNames).filter(([k])=>['gift','own_use','damage','transfer'].includes(k)).map(([value,label])=>({value,label})),default:'gift'}),field('moved_on','Datum','date',{required:true,default:today()}),...gameFields,field('from_location_id','Aus diesem Lagerort','select',{collection:'locations',required:true}),field('to_location_id','In diesen Lagerort','select',{collection:'locations',when:v=>v.kind==='transfer',required:true}),field('contact_id','Empfänger / Kontakt','select',{collection:'contacts',when:v=>v.kind==='gift'}),field('quantity','Stückzahl','number',{required:true}),field('note','Notiz','textarea',{full:true,max:2000})]},
+    sale:{title:'Verkauf erfassen',fields:[field('contact_id','Kontakt / Händler','select',{collection:'contacts',required:true}),field('sold_on','Verkaufsdatum','date',{required:true,default:today()}),...gameFields,field('location_id','Lagerort für Übergabe','select',{collection:'locations',required:true}),field('quantity','Stückzahl','number',{required:true}),field('unit_price_cents','Vereinbarter Stückpreis in CHF','money',{required:true}),field('invoice_number','Rechnungsnummer','text',{max:100}),field('due_on','Fällig am','date'),field('delivered','Spiele wurden bereits übergeben','checkbox',{default:true,help:'Bei Übergabe wird der Bestand einmalig reduziert. Sonst bleibt der Verkauf als noch zu liefern erfasst.'}),field('note','Notiz','textarea',{full:true,max:2000}),field('first_payment_cents','Bereits erhaltene erste Zahlung in CHF','money',{help:'Optional. Spätere Teilzahlungen können jederzeit ergänzt werden.'}),field('account_id','Erste Zahlung erhalten auf','select',{collection:'accounts',when:v=>Boolean(v.first_payment_cents)}),field('paid_on','Datum der ersten Zahlung','date',{default:today(),when:v=>Boolean(v.first_payment_cents)})]},
+    payment:{title:'Zahlung erhalten',fields:[field('sale_id','Zugehöriger Verkauf','select',{required:true,options:active(state.sales).map(s=>({value:s.id,label:`${nameOf('contacts',s.contact_id)} · ${dateText(s.sold_on)} · offen ${money(saleBalance(s.id)?.open_cents??s.total_cents)}`}))}),field('amount_cents','Erhaltener Betrag in CHF','money',{required:true}),accountField,paidDate,field('note','Notiz','textarea',{full:true,max:2000})]},
+    expense:{title:'Kosten erfassen',fields:[field('description','Wofür sind die Kosten?','text',{required:true,full:true,max:500}),field('amount_cents','Betrag in CHF','money',{required:true,help:'Bei einer Fremdwährungsrechnung den tatsächlich bezahlten / umgerechneten CHF-Betrag eintragen.'}),field('incurred_on','Belegdatum','date',{required:true,default:today()}),field('game_id','Zugehöriges Spiel','select',{collection:'games',empty:'Allgemeine Verlagskosten'}),field('batch_id','Zugehörige Charge','select',{collection:'batches',help:'Produktion, Transport und Einfuhr einer Charge zuordnen.'}),field('category_id','Kostenkategorie','select',{collection:'categories',required:true}),field('contact_id','Lieferant / Kontakt','select',{collection:'contacts'}),field('account_id','Bereits bezahlt durch','select',{collection:'accounts',empty:'Noch nicht bezahlt',help:'Wählt Leon, Florens, das Geschäftskonto oder eine andere Person.'}),field('paid_on','Bezahlt am','date',{default:today(),when:v=>Boolean(v.account_id)})]},
+    expense_payment:{title:'Ausgabe bezahlen',fields:[field('expense_id','Zugehörige Ausgabe','select',{required:true,options:active(state.expenses).map(e=>({value:e.id,label:`${e.description} · offen ${money(expenseBalance(e.id)?.open_cents??e.amount_cents)}`}))}),field('amount_cents','Bezahlter Betrag in CHF','money',{required:true}),field('account_id','Bezahlt durch','select',{collection:'accounts',required:true}),paidDate,field('note','Notiz','textarea',{full:true,max:2000})]},
+    transfer:{title:'Verrechnung / Geldbewegung',fields:[field('kind','Art','select',{options:Object.entries(transferNames).map(([value,label])=>({value,label})),default:'settlement'}),field('transferred_on','Datum','date',{required:true,default:today()}),field('from_account_id','Von Konto / Person','select',{collection:'accounts',required:true}),field('to_account_id','An Konto / Person','select',{collection:'accounts',required:true}),field('amount_cents','Betrag in CHF','money',{required:true}),field('note','Notiz','textarea',{full:true,max:2000})]}
+  };
+  return defs[kind];
+}
+function openDialog(title,content,eyebrow='NEUER EINTRAG') {
+  $('#dialog-title').textContent=title;document.querySelector('.dialog-head .eyebrow').textContent=eyebrow;
+  $('#dialog-content').replaceChildren(content);
+  if(!$('#entry-dialog').open)$('#entry-dialog').showModal();
+}
+function closeDialog() {if(!busy)$('#entry-dialog').close();}
+function parseMoney(value, label, optional=false) {
+  const input=String(value??'').trim().replace(',','.');
+  if(!input&&optional)return null;
+  if(!/^\d+(?:\.\d{1,2})?$/.test(input))throw new Error(`${label}: Bitte einen Betrag mit höchstens zwei Nachkommastellen eingeben.`);
+  const [whole,fraction='']=input.split('.');const cents=Number(whole)*100+Number(fraction.padEnd(2,'0'));
+  if(!Number.isSafeInteger(cents)||cents>1e11)throw new Error(`${label}: Dieser Betrag ist zu gross.`);
+  return cents;
+}
+function showEntry(kind,initial={},editId=null) {
+  const spec=specs(kind,Boolean(editId));if(!spec)return;
+  const form=el('form',{class:'entry-form'});const fields=el('div',{class:'form-fields'});const inputs={};const wrappers={};
+  const error=el('p',{class:'form-error',role:'alert'});
+  const data=()=>Object.fromEntries(Object.entries(inputs).map(([name,input])=>[name,input.type==='checkbox'?input.checked:input.value]));
+  for(const f of spec.fields) {
+    const id=`entry-${f.name}`;
+    let input;
+    if(f.type==='select') {
+      input=el('select',{id,name:f.name});
+      input.append(el('option',{value:''},f.empty||(f.required?'Bitte auswählen …':'Keine Angabe')));
+      for(const option of f.options||collectionOptions(f.collection))input.append(el('option',{value:option.value},option.label));
+    } else if(f.type==='textarea')input=el('textarea',{id,name:f.name,rows:3,maxlength:f.max||2000});
+    else input=el('input',{id,name:f.name,type:['money','percent'].includes(f.type)?'text':f.type,inputmode:['money','percent'].includes(f.type)?'decimal':f.type==='number'?'numeric':null,min:f.type==='number'?1:null,step:f.type==='number'?1:null,maxlength:f.max,placeholder:f.placeholder,autocomplete:'off'});
+    input.required=Boolean(f.required);input.disabled=Boolean(f.locked);
+    const original=initial[f.name];
+    if(f.type==='checkbox')input.checked=original??f.default??false;
+    else if(f.type==='money'||f.type==='percent')input.value=original!==undefined&&original!==null?amountInput(original):f.default??'';
+    else input.value=original??f.default??'';
+    inputs[f.name]=input;
+    const label=el('label',{for:id,class:f.type==='checkbox'?'check-field':''},f.type==='checkbox'?[input,f.label]:[f.label+(f.required?' *':''),input]);
+    const wrapper=el('div',{class:`form-field${f.full?' full':''}`},[label,f.help?el('p',{class:'field-help'},f.help):null]);
+    fields.append(wrapper);wrappers[f.name]=wrapper;
+  }
+  const available=el('p',{class:'notice',hidden:!['sale','movement'].includes(kind)});
+  const total=el('p',{class:'notice',hidden:kind!=='sale'});
+  function dependentFields(event) {
+    const values=data();
+    if(inputs.batch_id) {
+      const previous=inputs.batch_id.value;const gameId=inputs.game_id?.value;
+      const rows=active(state.batches).filter(b=>gameId ? b.game_id===gameId : kind!=='expense');
+      inputs.batch_id.replaceChildren(el('option',{value:''},kind==='expense'?'Keine Charge':'Bitte auswählen …'),...rows.map(b=>el('option',{value:b.id},b.name)));
+      if(rows.some(b=>b.id===previous))inputs.batch_id.value=previous;
+      else if(rows.length===1&&gameId)inputs.batch_id.value=rows[0].id;
+    }
+    const current=data();
+    for(const f of spec.fields)if(f.when){const shown=f.when(current);wrappers[f.name].hidden=!shown;inputs[f.name].required=shown&&Boolean(f.required);}
+    if(kind==='sale'&&['game_id','contact_id'].includes(event?.target?.name)&&!editId) {
+      const game=state.games.find(g=>g.id===inputs.game_id.value);const contact=state.contacts.find(c=>c.id===inputs.contact_id.value);
+      if(game)inputs.unit_price_cents.value=amountInput(contact?.share_bps!==null&&contact?.share_bps!==undefined?Math.round(Number(game.retail_price_cents)*Number(contact.share_bps)/10000):game.retail_price_cents);
+    }
+    if(['sale','movement'].includes(kind)) {
+      const location=inputs.location_id?.value||inputs.from_location_id?.value;const batch=inputs.batch_id?.value;
+      const qty=(state.summary.stock||[]).filter(s=>s.batch_id===batch&&s.location_id===location).reduce((sum,s)=>sum+Number(s.quantity),0);
+      available.textContent=batch&&location?`An diesem Lagerort verfügbar: ${count(qty)} Stück. Der Server prüft den Bestand beim Speichern nochmals.`:'Spiel, Charge und Lagerort auswählen, um den verfügbaren Bestand zu sehen.';
+    }
+    if(kind==='sale') {
+      try{const price=parseMoney(inputs.unit_price_cents.value,'Stückpreis',true)||0;const qty=Number(inputs.quantity.value||0);total.textContent=`Verkaufsbetrag: ${money(price*qty)}`;}catch{total.textContent='Verkaufsbetrag wird nach Eingabe von Menge und Stückpreis angezeigt.';}
+    }
+  }
+  for(const input of Object.values(inputs)){input.addEventListener('change',dependentFields);if(['quantity','unit_price_cents','first_payment_cents'].includes(input.name))input.addEventListener('input',dependentFields);}
+  if(!editId&&inputs.game_id) {
+    if(filters.game_id) inputs.game_id.value=filters.game_id;
+    else if(['sale','movement','batch'].includes(kind)) {
+      const games=state.games.filter(game=>game.active!==false);
+      if(games.length===1) inputs.game_id.value=games[0].id;
+    }
+  }
+  dependentFields();
+  if(kind==='sale'&&!initial.unit_price_cents&&inputs.game_id.value) dependentFields({target:{name:'game_id'}});
+  const save=el('button',{class:'button',type:'submit'},editId?'Änderungen speichern':'Eintrag speichern');
+  form.append(fields,available,total,el('p',{class:'form-note'},'* Pflichtfelder. Alle Beträge in CHF. Gebuchte Vorgänge lassen sich nachvollziehbar stornieren.'),error,el('div',{class:'form-actions'},[button('Abbrechen',closeDialog,'button secondary'),save]));
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();error.textContent='';
+    try{
+      const payload={};const values=data();
+      for(const f of spec.fields) {
+        if(f.locked&&editId)continue;
+        if(f.when&&!f.when(values))continue;
+        let value=values[f.name];
+        if(f.type==='money')value=parseMoney(value,f.label,!f.required);
+        else if(f.type==='percent'){value=parseMoney(value,f.label,true);if(value!==null&&value>10000)throw new Error('Der Verlagsanteil muss zwischen 0 und 100 % liegen.');}
+        else if(f.type==='number'){value=Number(value);if(!Number.isSafeInteger(value)||value<1)throw new Error(`${f.label}: Bitte eine positive ganze Zahl eingeben.`);}
+        else if(f.type!=='checkbox')value=String(value||'').trim()||null;
+        if(value!==null||!['account_id','paid_on','first_payment_cents'].includes(f.name))payload[f.name]=value;
+      }
+      if(payload.first_payment_cents>0&&!payload.account_id)throw new Error('Bitte auswählen, auf welchem Konto die erste Zahlung angekommen ist.');
+      if(kind==='transfer'&&payload.from_account_id===payload.to_account_id)throw new Error('Ausgangs- und Zielkonto müssen verschieden sein.');
+      if(kind==='movement'&&payload.kind==='transfer'&&payload.from_location_id===payload.to_location_id)throw new Error('Ausgangs- und Ziellager müssen verschieden sein.');
+      save.disabled=true;save.textContent='Wird gespeichert …';
+      await mutate({action:editId?'update':'create',kind,...(editId?{id:editId}:{}),payload});
+      $('#entry-dialog').close();toast(editId?'Änderungen gespeichert.':'Eintrag gespeichert.');
+    }catch(e){error.textContent=e.message;save.disabled=false;save.textContent=editId?'Änderungen speichern':'Eintrag speichern';}
+  });
+  openDialog(spec.title,form,editId?'STAMMDATEN BEARBEITEN':'NEUER EINTRAG');
+}
+
+function detailsList(entries) {
+  const dl=el('dl',{class:'detail-list'});
+  for(const [label,value] of entries){dl.append(el('dt',{},label),el('dd',{},value||'—'));}
+  return dl;
+}
+function facts(entries) {return el('dl',{class:'detail-facts'},entries.map(([label,value])=>el('div',{},[el('dt',{},label),el('dd',{},value)])));}
+function linkedDocuments(kind,id) {
+  const docs=state.documents.filter(d=>d.entity_kind===kind&&d.entity_id===id);
+  return el('section',{},[
+    el('h3',{class:'detail-heading'},'Belege'),
+    ...(docs.length?docs.map(d=>el('div',{class:'document-item'},[el('span',{},d.name),button('Herunterladen',()=>downloadDocument(d),'text-button')])):[el('p',{class:'muted'},'Noch kein Beleg zugeordnet.')]),
+    button('+ Beleg hinzufügen',()=>showUpload(kind,id),'text-button')
+  ]);
+}
+function showSale(id) {
+  const sale=state.sales.find(s=>s.id===id);if(!sale)return;
+  const payments=paymentRows('payments',id,'sale_id');
+  const paid=payments.reduce((sum,p)=>sum+Number(p.amount_cents),0);const open=Number(sale.total_cents)-paid;
+  const content=el('div',{class:'dialog-detail'},[
+    balanceTag(open,paid),
+    facts([['Verkaufsbetrag',money(sale.total_cents)],['Erhalten',money(paid)],['Noch offen',money(open)]]),
+    detailsList([['Kontakt',nameOf('contacts',sale.contact_id)],['Spiel / Charge',`${nameOf('games',sale.game_id)} · ${nameOf('batches',sale.batch_id)}`],['Menge / Stückpreis',`${count(sale.quantity)} Stück · ${money(sale.unit_price_cents)}`],['Datum / Fälligkeit',`${dateText(sale.sold_on)} / ${dateText(sale.due_on)}`],['Rechnungsnummer',sale.invoice_number],['Übergabe',sale.delivered?'Bereits übergeben':'Noch nicht übergeben'],['Notiz',sale.note]]),
+    el('div',{class:'detail-actions'},[
+      button('+ Zahlung erhalten',()=>showEntry('payment',{sale_id:id,amount_cents:Math.max(0,open)})),
+      !sale.delivered?button('Spiele jetzt übergeben',()=>showDeliver(id),'button secondary'):null,
+      button('Verkauf stornieren',()=>showVoid('sale',id),'text-button danger')
+    ]),
+    el('h3',{class:'detail-heading'},'Zahlungseingänge'),
+    table([{label:'Datum',cell:p=>dateText(p.paid_on)},{label:'Erhalten auf',cell:p=>nameOf('accounts',p.account_id)},{label:'Betrag',numeric:true,cell:p=>money(p.amount_cents)},{label:'',cell:p=>button('Stornieren',()=>showVoid('payment',p.id),'text-button danger')}],payments,'Noch keine Zahlung eingegangen.'),
+    linkedDocuments('sale',id)
+  ]);
+  openDialog(`${nameOf('contacts',sale.contact_id)} · Verkauf`,content,'VERKAUFSDETAILS');
+}
+function showExpense(id) {
+  const expense=state.expenses.find(e=>e.id===id);if(!expense)return;
+  const payments=paymentRows('expense_payments',id,'expense_id');
+  const paid=payments.reduce((sum,p)=>sum+Number(p.amount_cents),0);const open=Number(expense.amount_cents)-paid;
+  const content=el('div',{class:'dialog-detail'},[
+    balanceTag(open,paid),facts([['Kosten',money(expense.amount_cents)],['Bezahlt',money(paid)],['Noch offen',money(open)]]),
+    detailsList([['Beschreibung',expense.description],['Datum',dateText(expense.incurred_on)],['Kategorie',nameOf('categories',expense.category_id)],['Zuordnung',expense.game_id?`${nameOf('games',expense.game_id)}${expense.batch_id?' · '+nameOf('batches',expense.batch_id):''}`:'Allgemeine Verlagskosten'],['Lieferant / Kontakt',nameOf('contacts',expense.contact_id)]]),
+    el('div',{class:'detail-actions'},[button('+ Zahlung erfassen',()=>showEntry('expense_payment',{expense_id:id,amount_cents:Math.max(0,open)})),button('Ausgabe stornieren',()=>showVoid('expense',id),'text-button danger')]),
+    el('h3',{class:'detail-heading'},'Wer hat bezahlt?'),
+    table([{label:'Datum',cell:p=>dateText(p.paid_on)},{label:'Bezahlt durch',cell:p=>nameOf('accounts',p.account_id)},{label:'Betrag',numeric:true,cell:p=>money(p.amount_cents)},{label:'',cell:p=>button('Stornieren',()=>showVoid('expense_payment',p.id),'text-button danger')}],payments,'Noch keine Zahlung erfasst.'),
+    linkedDocuments('expense',id)
+  ]);
+  openDialog('Ausgabe im Detail',content,'KOSTEN & ZAHLUNGEN');
+}
+function showBatch(id) {
+  const batch=state.batches.find(b=>b.id===id);if(!batch)return;
+  const related=active(state.expenses).filter(e=>e.batch_id===id);
+  const costs=related.filter(e=>state.categories.find(c=>c.id===e.category_id)?.capitalized).reduce((sum,e)=>sum+Number(e.amount_cents),0);
+  const qty=Number(batch.quantity||0);
+  const ownStock=(state.summary.stock||[]).filter(s=>s.batch_id===id);
+  const content=el('div',{class:'dialog-detail'},[
+    tag(batch.costs_complete?'Kosten vollständig':'Kosten vorläufig',batch.costs_complete?'green':'amber'),
+    facts([['Produziert',count(qty)],['Zugeordnete Stückkosten',money(costs)],['Kalkulation pro Exemplar',money(qty?Math.round(costs/qty):0)]]),
+    detailsList([['Spiel',nameOf('games',batch.game_id)],['Produktionsdatum',dateText(batch.produced_on)],['Anfangsort',nameOf('locations',batch.location_id)]]),
+    notice('Die Stückkosten sind eine interne Kalkulation. Zugeordnete Kosten werden berücksichtigt, auch wenn die Rechnung noch offen ist. Spätere Import- oder Depotkosten ergänzen die Kalkulation.'),
+    el('div',{class:'detail-actions'},[button('Charge bearbeiten',()=>showEntry('batch',batch,id),'button secondary'),button('Charge stornieren',()=>showVoid('batch',id),'text-button danger')]),
+    el('h3',{class:'detail-heading'},'Aktueller Bestand'),stockTable(ownStock),
+    el('h3',{class:'detail-heading'},'Kosten dieser Charge'),table([{label:'Beschreibung',key:'description'},{label:'Betrag',numeric:true,cell:e=>money(e.amount_cents)},{label:'',cell:e=>button('Öffnen',()=>showExpense(e.id),'text-button')}],related),
+    linkedDocuments('batch',id)
+  ]);
+  openDialog(batch.name,content,'PRODUKTIONSCHARGE');
+}
+function showContact(id) {
+  const contact=state.contacts.find(c=>c.id===id);if(!contact)return;
+  const sales=active(state.sales).filter(s=>s.contact_id===id);
+  const saleIds=new Set(sales.map(s=>s.id));
+  const payments=active(state.payments).filter(p=>saleIds.has(p.sale_id));
+  const gifts=active(state.movements).filter(m=>m.contact_id===id&&m.kind==='gift');
+  const revenue=sales.reduce((sum,s)=>sum+Number(s.total_cents),0);
+  const paid=payments.reduce((sum,p)=>sum+Number(p.amount_cents),0);
+  const received=sales.filter(s=>s.delivered).reduce((sum,s)=>sum+Number(s.quantity),0)+gifts.reduce((sum,g)=>sum+Number(g.quantity),0);
+  const timeline=[...sales.map(s=>({date:s.sold_on,kind:'Verkauf',game:s.game_id,quantity:s.quantity,amount:s.total_cents,note:s.invoice_number,open:()=>showSale(s.id)})),...gifts.map(g=>({date:g.moved_on,kind:'Geschenk',game:g.game_id,quantity:g.quantity,amount:null,note:g.note})),...payments.map(p=>({date:p.paid_on,kind:'Zahlung erhalten',quantity:null,amount:p.amount_cents,note:nameOf('accounts',p.account_id)}))].sort((a,b)=>String(b.date).localeCompare(a.date));
+  const content=el('div',{class:'dialog-detail'},[
+    tag(contactTypes[contact.type]||contact.type),
+    facts([['Spiele erhalten',count(received)],['Verkaufsgeld erhalten',money(paid)],['Noch offen',money(revenue-paid)]]),
+    el('div',{class:'detail-actions'},[button('+ Verkauf',()=>showEntry('sale',{contact_id:id})),button('+ Geschenk',()=>showEntry('movement',{contact_id:id,kind:'gift'}),'button secondary'),button('Kontakt bearbeiten',()=>showEntry('contact',contact,id),'text-button')]),
+    el('h3',{class:'detail-heading'},'Gemeinsamer Verlauf'),
+    table([{label:'Datum',cell:r=>dateText(r.date)},{label:'Art',key:'kind'},{label:'Spiel / Notiz',cell:r=>el('span',{},[r.game?nameOf('games',r.game):'—',el('small',{class:'cell-note'},r.note||'')])},{label:'Stück',numeric:true,cell:r=>r.quantity===null?'—':count(r.quantity)},{label:'Betrag',numeric:true,cell:r=>r.amount===null?'—':money(r.amount)},{label:'',cell:r=>r.open?button('Öffnen',r.open,'text-button'):null}],timeline,'Noch keine Abgaben oder Zahlungen für diesen Kontakt.')
+  ]);
+  openDialog(contact.name,content,'KONTAKTVERLAUF');
+}
+function showVoid(kind,id) {
+  const form=el('form',{class:'entry-form'});
+  const reason=el('textarea',{required:true,maxlength:1000,rows:3,id:'void-reason',placeholder:'Was wird korrigiert?'});
+  const error=el('p',{class:'form-error',role:'alert'});
+  const save=el('button',{class:'button danger',type:'submit'},'Jetzt stornieren');
+  form.append(notice('Der Eintrag bleibt im Änderungsverlauf erhalten. Zugehörige Vorgänge können eine Stornierung verhindern; der Server prüft das vor dem Speichern.','warning'),el('label',{for:'void-reason'},['Grund der Stornierung *',reason]),error,el('div',{class:'form-actions'},[button('Abbrechen',closeDialog,'button secondary'),save]));
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();save.disabled=true;error.textContent='';
+    try{await mutate({action:'void',kind,id,reason:reason.value.trim()});$('#entry-dialog').close();toast('Eintrag storniert.');}catch(e){error.textContent=e.message;save.disabled=false;}
+  });
+  openDialog('Eintrag stornieren',form,'NACHVOLLZIEHBARE KORREKTUR');
+}
+function showDeliver(id) {
+  const sale=state.sales.find(s=>s.id===id);if(!sale)return;
+  const form=el('form',{class:'entry-form'});const error=el('p',{class:'form-error',role:'alert'});const save=el('button',{class:'button',type:'submit'},'Übergabe bestätigen');
+  form.append(el('p',{},`${count(sale.quantity)} Exemplare ${nameOf('games',sale.game_id)} an ${nameOf('contacts',sale.contact_id)} übergeben?`),notice(`Die Menge wird vom Lagerort «${nameOf('locations',sale.location_id)}» abgezogen. Der Server prüft den verfügbaren Bestand.`),error,el('div',{class:'form-actions'},[button('Abbrechen',closeDialog,'button secondary'),save]));
+  form.addEventListener('submit',async event=>{event.preventDefault();save.disabled=true;try{await mutate({action:'deliver',id});$('#entry-dialog').close();toast('Übergabe erfasst.');}catch(e){error.textContent=e.message;save.disabled=false;}});
+  openDialog('Spiele übergeben',form,'LIEFERUNG BESTÄTIGEN');
+}
+
+function showUpload(defaultKind='expense',defaultId='') {
+  const choices={expense:active(state.expenses),sale:active(state.sales),batch:active(state.batches)};
+  if(!Object.values(choices).some(rows=>rows.length)) {toast('Bitte zuerst eine Ausgabe, einen Verkauf oder eine Produktionscharge erfassen.');return;}
+  const form=el('form',{class:'entry-form'});const error=el('p',{class:'form-error',role:'alert'});
+  const kind=el('select',{id:'upload-kind'},[['expense','Ausgabe'],['sale','Verkauf'],['batch','Produktionscharge']].map(([value,label])=>el('option',{value},label)));
+  const entity=el('select',{id:'upload-entity',required:true});
+  const file=el('input',{id:'upload-file',type:'file',accept:'.pdf,.jpg,.jpeg,.png,.webp',required:true});
+  const save=el('button',{class:'button',type:'submit'},'Beleg sicher hochladen');
+  function refreshEntities(){entity.replaceChildren(el('option',{value:''},'Bitte auswählen …'),...choices[kind.value].map(row=>el('option',{value:row.id},displayEntity(kind.value,row.id))));}
+  kind.value=choices[defaultKind]?.length?defaultKind:Object.keys(choices).find(key=>choices[key].length);refreshEntities();if(defaultId)entity.value=defaultId;
+  kind.addEventListener('change',refreshEntities);
+  form.append(el('div',{class:'form-fields'},[el('label',{},['Zuordnen zu',kind]),el('label',{},['Eintrag *',entity]),el('div',{class:'form-field full'},el('label',{},['Datei *',file]))]),notice('Private Speicherung. PDF, JPG, PNG oder WebP, maximal 3 MB. Zugangsdaten und Passwörter gehören nicht in Belege.'),error,el('div',{class:'form-actions'},[button('Abbrechen',closeDialog,'button secondary'),save]));
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();error.textContent='';
+    try{
+      const selected=file.files[0];if(!selected)throw new Error('Bitte eine Datei auswählen.');if(selected.size>3*1024*1024)throw new Error('Die Datei ist grösser als 3 MB. Bitte eine kleinere Version wählen.');
+      const types={'pdf':'application/pdf','jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','webp':'image/webp'};
+      const extension=selected.name.split('.').pop().toLowerCase();const mime=selected.type||types[extension];
+      if(!types[extension]||!Object.values(types).includes(mime))throw new Error('Erlaubt sind PDF, JPG, PNG und WebP.');
+      save.disabled=true;save.textContent='Beleg wird hochgeladen …';
+      const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(new Error('Die Datei konnte nicht gelesen werden.'));reader.readAsDataURL(selected);});
+      await mutate({action:'upload',entity_kind:kind.value,entity_id:entity.value,name:selected.name,mime,base64:encoded});
+      $('#entry-dialog').close();toast('Beleg hochgeladen.');
+    }catch(e){error.textContent=e.message;save.disabled=false;save.textContent='Beleg sicher hochladen';}
+  });
+  openDialog('Beleg hochladen',form,'PRIVATE DOKUMENTE');
+}
+async function downloadDocument(doc) {
+  try{
+    status('Beleg wird geladen …');const session=await requireSession();
+    const response=await fetch(`/api/intern?action=document&id=${encodeURIComponent(doc.id)}`,{headers:{Authorization:`Bearer ${session.access_token}`},cache:'no-store'});
+    if(!response.ok)throw new Error('Der Beleg konnte nicht geladen werden. Bitte erneut anmelden und nochmals versuchen.');
+    const blob=await response.blob();downloadBlob(blob,doc.name);status();
+  }catch(error){status(error.message,true);}
+}
+function downloadBlob(blob,name) {
+  const url=URL.createObjectURL(blob);const link=el('a',{href:url,download:name});document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function exportJSON() {
+  const data={exportiert_am:new Date().toISOString(),waehrung:'CHF',...Object.fromEntries(lists.map(list=>[list,state[list]]))};
+  downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),`Spielhafen-Datensicherung-${today()}.json`);
+}
+function csvCell(value) {
+  let text=String(value??'');
+  // Verhindert, dass Namen oder Notizen beim Öffnen als Tabellenformeln laufen.
+  if(/^[\s]*[=+@\-\t\r]/.test(text)&&!/^[-+]?\d+(\.\d+)?$/.test(text))text="'"+text;
+  return '"'+text.replaceAll('"','""')+'"';
+}
+function exportCSV(kind) {
+  let rows;
+  if(kind==='sales')rows=[['Datum','Kontakt','Spiel','Stückzahl','Stückpreis CHF','Verkaufsbetrag CHF','Erhalten CHF','Offen CHF','Übergeben','Rechnungsnummer'],...saleRows().map(s=>[s.sold_on,nameOf('contacts',s.contact_id),nameOf('games',s.game_id),s.quantity,(s.unit_price_cents/100).toFixed(2),(s.total_cents/100).toFixed(2),((saleBalance(s.id)?.paid_cents||0)/100).toFixed(2),((saleBalance(s.id)?.open_cents??s.total_cents)/100).toFixed(2),s.delivered?'Ja':'Nein',s.invoice_number||''])];
+  else if(kind==='expenses')rows=[['Datum','Beschreibung','Kategorie','Spiel','Charge','Betrag CHF','Bezahlt CHF','Offen CHF'],...expenseRows().map(e=>[e.incurred_on,e.description,nameOf('categories',e.category_id),e.game_id?nameOf('games',e.game_id):'Allgemeiner Verlag',e.batch_id?nameOf('batches',e.batch_id):'',(e.amount_cents/100).toFixed(2),((expenseBalance(e.id)?.paid_cents||0)/100).toFixed(2),((expenseBalance(e.id)?.open_cents??e.amount_cents)/100).toFixed(2)])];
+  else rows=[['Spiel','Charge','Lagerort','Stückzahl'],...(state.summary.stock||[]).map(s=>[nameOf('games',s.game_id),nameOf('batches',s.batch_id),nameOf('locations',s.location_id),s.quantity])];
+  downloadBlob(new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),`Spielhafen-${kind}-${today()}.csv`);
+}
+
+function closeMenu() {$('#sidebar').classList.remove('open');$('#sidebar-shade').hidden=true;$('#menu-button').setAttribute('aria-expanded','false');}
+function hidePrivateApp() {
+  ++requestNumber;state=null;busy=false;
+  $('#app').hidden=true;$('#login').hidden=false;$('#view-content').replaceChildren();
+  if($('#entry-dialog').open)$('#entry-dialog').close();$('#dialog-content').replaceChildren();
+  $('#toast').hidden=true;closeMenu();
+}
+function lockApp() { hidePrivateApp();renderAuth($('#login'),startApp); }
+async function startApp() {
+  $('#login').hidden=true;$('#app').hidden=false;
+  $('#view-content').replaceChildren(el('div',{class:'loading-skeleton'},'Gemeinsame Verlagsdaten werden geladen …'));
+  await loadState();
+}
+$('#section-nav').replaceChildren(...views.map(([id,symbol,label])=>{const b=button('',()=>selectView(id),'nav-item');b.dataset.view=id;b.append(el('span',{class:'nav-symbol','aria-hidden':'true'},symbol),el('span',{},label));return b;}));
+$('#menu-button').addEventListener('click',()=>{const open=!$('#sidebar').classList.contains('open');$('#sidebar').classList.toggle('open',open);$('#sidebar-shade').hidden=!open;$('#menu-button').setAttribute('aria-expanded',String(open));});
+$('#sidebar-shade').addEventListener('click',closeMenu);
+$('#dialog-close').addEventListener('click',closeDialog);
+$('#entry-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+$('#refresh-button').addEventListener('click',loadState);
+$('#logout-button').addEventListener('click',async()=>{try{await signOut();}catch(e){status(e.message,true);}});
+$('#game-filter').addEventListener('change',event=>{filters.game_id=event.target.value;loadState();});
+for(const key of ['from','to'])$(`#${key}-filter`).addEventListener('change',event=>{filters[key]=event.target.value;if(filters.from&&filters.to&&filters.from>filters.to){status('Das Anfangsdatum muss vor dem Enddatum liegen.',true);return;}loadState();});
+$('#search-input').addEventListener('input',event=>{filters.search=event.target.value.trim();renderView();});
+$('#reset-filters').addEventListener('click',()=>{for(const key of Object.keys(filters))filters[key]='';$('#from-filter').value='';$('#to-filter').value='';$('#search-input').value='';$('#game-filter').value='';loadState();});
+window.addEventListener('intern:locked',hidePrivateApp);
+window.addEventListener('intern:signed-out',lockApp);
+window.addEventListener('intern:auth-required',lockApp);
+document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMenu();});
+renderAuth($('#login'),startApp);

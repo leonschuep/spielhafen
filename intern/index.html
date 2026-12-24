@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>Intern | Spielhafen</title>
+  <link rel="icon" href="../assets/logo.png" type="image/png">
+  <link rel="stylesheet" href="intern.css">
+  <script src="app.bundle.js" type="module"></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Zum Inhalt</a>
+  <section id="login" class="auth-area" aria-label="Anmeldung"></section>
+  <div id="app" class="app-shell" hidden>
+    <aside class="sidebar" id="sidebar" aria-label="Verwaltungsbereiche">
+      <a href="../index.html" class="wordmark"><img src="../assets/logo.png" alt="" width="38" height="32"><span>Spielhafen<small>INTERN · UNSER VERLAG</small></span></a>
+      <nav id="section-nav" aria-label="Interne Navigation"></nav>
+      <div class="sidebar-bottom"><a href="../index.html">Zur öffentlichen Website ↗</a><button type="button" id="logout-button" class="plain-button">Abmelden</button></div>
+    </aside>
+    <div class="sidebar-shade" id="sidebar-shade" hidden></div>
+    <div class="workspace-wrap">
+      <header class="topbar"><button class="mobile-menu plain-button" id="menu-button" type="button" aria-expanded="false" aria-controls="sidebar">☰ <span>Menü</span></button><p>Ein gemeinsamer Überblick.</p><span class="currency-tag">Alle Beträge in CHF</span></header>
+      <main id="workspace" tabindex="-1">
+        <div class="page-heading"><div><p class="eyebrow" id="view-eyebrow">UNSER VERLAG</p><h1 id="view-title">Übersicht</h1><p id="view-description"></p></div><button type="button" class="button secondary small" id="refresh-button">Aktualisieren</button></div>
+        <div class="filters" id="filters"><label>Spiel<select id="game-filter"><option value="">Alle Spiele</option></select></label><label>Von<input type="date" id="from-filter"></label><label>Bis<input type="date" id="to-filter"></label><label class="search-label">Suchen<input type="search" id="search-input" placeholder="Name, Beleg oder Notiz …" autocomplete="off"></label><button type="button" class="plain-button reset-filter" id="reset-filters">Zurücksetzen</button></div>
+        <p id="app-status" class="app-status" role="status" aria-live="polite"></p>
+        <section id="view-content" aria-label="Inhalt"></section>
+      </main>
+      <footer class="internal-footer"><span>Spielhafen · Interne Verwaltung</span><span>Bestand und offene Beträge: Stand zum gewählten Enddatum.</span></footer>
+    </div>
+  </div>
+  <dialog id="entry-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-head"><div><p class="eyebrow">NEUER EINTRAG</p><h2 id="dialog-title"></h2></div><button type="button" class="dialog-close plain-button" id="dialog-close" aria-label="Schliessen">✕</button></div>
+    <div id="dialog-content"></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

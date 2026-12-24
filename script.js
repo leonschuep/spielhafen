@@ -18,7 +18,7 @@ document.querySelector('#seitenfuss').innerHTML = `
   <div class="wrap footer-top"><div><a class="footer-brand" href="index.html">Spielhafen</a></div>
     <div class="footer-links"><a href="spiele.html">Unsere Spiele</a><a href="kontakt.html">Kontakt</a><a href="mailto:ahoi@spielhafen.ch">ahoi@spielhafen.ch <span class="icon icon-diagonal" aria-hidden="true"></span></a></div>
   </div>
-  <div class="wrap footer-bottom"><span>© ${new Date().getFullYear()} Spielhafen</span><div class="socials"><a href="https://www.instagram.com/spielhafen/" target="_blank" rel="noopener noreferrer">Instagram <span class="icon icon-diagonal" aria-hidden="true"></span></a><a href="https://www.youtube.com/@Spielhafen" target="_blank" rel="noopener noreferrer">YouTube <span class="icon icon-diagonal" aria-hidden="true"></span></a><a href="datenschutz.html">Datenschutz</a></div></div>`;
+  <div class="wrap footer-bottom"><span>© ${new Date().getFullYear()} Spielhafen</span><div class="socials"><a href="https://www.instagram.com/spielhafen/" target="_blank" rel="noopener noreferrer">Instagram <span class="icon icon-diagonal" aria-hidden="true"></span></a><a href="https://www.youtube.com/@Spielhafen" target="_blank" rel="noopener noreferrer">YouTube <span class="icon icon-diagonal" aria-hidden="true"></span></a><a href="datenschutz.html">Datenschutz</a><a href="/intern/">Intern</a></div></div>`;
 
 // Nach etwas Scrollen gleitet die Navigation wieder von oben herein.
 const seitenkopf = document.querySelector('#seitenkopf');

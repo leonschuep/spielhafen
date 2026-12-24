@@ -1,0 +1,5 @@
+.env*
+Video/
+.DS_Store
+test/
+INTERN-ANLEITUNG.md

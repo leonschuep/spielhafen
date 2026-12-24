@@ -1,0 +1,152 @@
+# Spielhafen Intern – Anleitung
+
+Euer gemeinsamer Arbeitsbereich für Spiele, Bestand, Verkäufe, Ausgaben und die Verrechnung zwischen Leon, Florens und weiteren Personen.
+
+**Zugang:** [www.spielhafen.ch/intern/](https://www.spielhafen.ch/intern/) oder über «Intern» ganz unten auf der Website. Beide arbeiten mit denselben gemeinsam gespeicherten Daten. Änderungen werden online gespeichert; der Bereich ist nicht für die Nutzung ohne Internet vorgesehen.
+
+## 1. Anmelden und Authenticator einrichten
+
+Euer gemeinsames Konto ist **ahoi@spielhafen.ch**. Zur Anmeldung braucht ihr euer Passwort und anschliessend den aktuellen sechsstelligen Code aus eurer Authenticator-App.
+
+Bei der ersten Einrichtung:
+
+1. Öffnet den persönlichen Einrichtungslink, den ihr separat erhalten habt. Der Link gehört nicht in öffentliche Nachrichten oder dieses Dokument.
+2. Legt ein langes, einmaliges Passwort mit mindestens zwölf Zeichen fest. Verwahrt es in einem Passwortmanager, auf den ihr beide sicher zugreifen könnt.
+3. Wählt «QR-Code anzeigen» und scannt **denselben QR-Code auf beiden Handys**, bevor ihr die Einrichtung bestätigt. Beide Apps erzeugen danach Codes für denselben Zugang.
+4. Bestätigt die Einrichtung mit einem aktuellen Code.
+
+Der QR-Code und der manuelle Einrichtungsschlüssel sind vertraulich. Verwahrt eine nötige Sicherung geschützt und getrennt vom Passwort. Gebt Passwort und Codes nur untereinander weiter. Weil ihr ein Konto teilt, lässt sich eine einzelne Buchung später nicht sicher Leon oder Florens als Bedienperson zuordnen. Die Auswahl «Bezahlt durch» bezeichnet dagegen ausdrücklich die Person, die das Geld bezahlt hat.
+
+Über «Abmelden» schliesst ihr den Bereich. Nach 30 Minuten ohne Bedienung meldet die Oberfläche euch ebenfalls ab. Auf gemeinsam benutzten Geräten bitte selbst abmelden und heruntergeladene Unterlagen anschliessend entfernen.
+
+Wenn Passwort oder Authenticator verloren gehen, nutzt «Zugang wiederherstellen» und wendet euch an die Person, die den Zugang administriert. Ein verlorener Authenticator muss gegebenenfalls zusätzlich zurückgesetzt werden; ein neuer Passwortlink ersetzt diesen Schritt nicht.
+
+## 2. Euer Anfangsstand
+
+Für **Speed Up** ist ein Anfangsbestand von **1'000 Exemplaren im «Depot Lörrach»** vorgesehen. Die Charge trägt den Erfassungsstand vom 24.12.2026. Dieses Datum ist ein Startpunkt für die Übersicht und kein nachträglich belegtes Produktionsdatum.
+
+Es wurden **keine geschätzten Produktions- oder Transportkosten als Ausgabe eingetragen**. Tragt die bereits bezahlten Rechnungen mit den tatsächlichen CHF-Beträgen, dem Belegdatum, dem Zahlungsdatum und dem richtigen Bezahler nach. Bis alle zugehörigen Kosten vorhanden sind, bleibt die Charge bei den Kosten «Vorläufig».
+
+Prüft den Anfangsbestand vor der ersten neuen Buchung einmal unter «Spiele & Produktion» und «Bestand & Abgaben». Legt dieselben 1'000 Spiele nicht nochmals als neue Produktion an.
+
+## 3. Neue Spiele, Chargen und Kategorien
+
+Unter **«Spiele & Produktion» → «Spiel anlegen»** erfasst ihr den Namen und einen Richtverkaufspreis. Dieser Preis dient als Vorschlag; der vereinbarte Stückpreis eines Verkaufs kann davon abweichen.
+
+Eine **Produktionscharge** ist eine zusammengehörige Auflage oder Lieferung, beispielsweise «Speed Up – zweite Auflage». Sie gehört zu einem Spiel und hat eine Stückzahl, ein Datum und einen ersten Lagerort. Jede neue Charge erhöht die Anzahl produzierter Spiele und den Bestand einmalig.
+
+Unter **«Verwaltung»** könnt ihr Lagerorte und Kostenkategorien ergänzen. Bei Kategorien bedeutet «Zu den Stückkosten der Charge zählen»:
+
+- **Aktiviert:** Die Kosten werden auf die produzierte Stückzahl der zugeordneten Charge verteilt, etwa Produktion, Shipping China, Depot und Zoll / Einfuhr.
+- **Deaktiviert:** Die Ausgabe fliesst als laufender Aufwand in die interne Ergebniskalkulation ein, etwa Werbung, Gestaltung / Software oder Lieferung an Händler.
+
+Ordnet Kosten so zu, dass die Kalkulation für euch nachvollziehbar bleibt. Eine bereits verwendete Kategorie lässt sich nicht nachträglich zwischen diesen beiden Berechnungsarten umstellen. Legt bei Bedarf eine neue Kategorie an. Die Zuordnung ist eure interne Kalkulationsentscheidung, keine steuerliche Einordnung.
+
+## 4. Kosten und den Bezahler erfassen
+
+Öffnet **«Ausgaben» → «Kosten erfassen»** oder die gleichnamige Schnellaktion auf der Übersicht.
+
+1. Beschreibt die Ausgabe, beispielsweise «Produktion erste Speed-Up-Auflage».
+2. Tragt den Betrag in **CHF** und das Belegdatum ein. Bei einer USD-Rechnung rechnet ihr den Betrag vor dem Eintragen selbst in CHF um. Verwendet den tatsächlich belasteten beziehungsweise nachvollziehbar umgerechneten Betrag und bewahrt den Originalbeleg auf.
+3. Wählt Spiel, passende Charge und Kostenkategorie. Allgemeine Verlagskosten können ohne Spiel bleiben. Für Stückkosten ist eine Charge erforderlich.
+4. Wählt bei «Bereits bezahlt durch» Leon, Florens, das Geschäftskonto oder eine weitere Person sowie das Zahlungsdatum. Mit dieser Auswahl wird die gesamte Ausgabe als bezahlt erfasst.
+5. Ist die Rechnung noch offen oder erst teilweise bezahlt, lasst «Bereits bezahlt durch» zunächst leer. Ergänzt danach unter «Ausgabe bezahlen» die tatsächlich geleisteten Zahlungen mit Betrag, Bezahler und Datum. Mehrere Teilzahlungen sind möglich.
+6. Öffnet die gespeicherte Ausgabe und fügt bei «Belege» die Rechnung hinzu.
+
+Hat beispielsweise Leons Mutter eine Depotgebühr bezahlt, legt sie zuerst unter «Konten & Verrechnung» als «Weitere Person» an und wählt sie dann als Bezahlerin. Ein Lieferant oder Rechnungsaussteller kann zusätzlich als Kontakt geführt werden.
+
+Sind Produktion, Transport, Depot, Zoll und alle weiteren zugehörigen Kosten erfasst, könnt ihr die Charge unter «Spiele & Produktion» bearbeiten und «Alle Kosten dieser Charge sind vollständig erfasst» aktivieren. Später hinzugekommene Kosten könnt ihr weiter ergänzen; prüft dann die Kennzeichnung erneut.
+
+## 5. Die Spiele von Lörrach nach Hause bringen
+
+Die Abholung ist eine **Umlagerung**, keine weitere Produktion:
+
+1. Öffnet **«Bestand & Abgaben» → «Spiele abgeben / umlagern»**.
+2. Wählt «Umlagerung», Datum, Spiel und Charge.
+3. Wählt als Ausgangsort «Depot Lörrach» und als Ziel «Bei uns».
+4. Tragt die tatsächlich abgeholte Stückzahl ein und speichert.
+
+Bei einer Umlagerung von 1'000 Stück sinkt der Bestand im Depot um 1'000 und steigt «Bei uns» um 1'000. Der Gesamtbestand und die Anzahl produzierter Spiele bleiben gleich. Bei mehreren Abholungen erfasst ihr jede Teilmenge einzeln. Zoll- oder Depotkosten erfasst ihr separat als Ausgabe.
+
+## 6. Einen Verkauf mit späteren Teilzahlungen erfassen
+
+Unter **«Kontakte»** legt ihr einen Laden, Händler oder eine Privatperson an. Bei Orell Füssli ist als Eingabehilfe ein **Verlagsanteil von 58 %** vorgesehen. Diesen könnt ihr im Kontakt ändern. 58 % bedeutet hier euer Anteil am Richtverkaufspreis, nicht eure Gewinnmarge. Nach Abzug eurer Kosten ergibt sich ein anderer Gewinn.
+
+Unter **«Verkäufe & Zahlungen» → «Verkauf erfassen»**:
+
+1. Wählt Kontakt, Verkaufsdatum, Spiel, Charge und den Lagerort, aus dem ihr liefert.
+2. Tragt Menge und den **tatsächlich vereinbarten Stückpreis in CHF** ein. Kontrolliert den vorgeschlagenen Preis und den Gesamtbetrag. Der Verlagsanteil dient nur zur Preisvorbelegung; der gespeicherte Stückpreis ist massgeblich.
+3. Ergänzt wenn vorhanden Rechnungsnummer und Fälligkeit.
+4. Lasst «Spiele wurden bereits übergeben» nur aktiviert, wenn die Übergabe tatsächlich erfolgt ist. Andernfalls deaktiviert es. Die Menge bleibt bis zur Übergabe physisch im Bestand, wird aber für diesen Verkauf reserviert.
+5. Ist noch kein Geld angekommen, lasst die erste Zahlung leer. Bereits erhaltenes Geld könnt ihr direkt mit Empfängerkonto und Zahlungsdatum eintragen.
+6. Fügt die Rechnung bei Bedarf als Beleg zum Verkauf hinzu.
+
+Für einen noch nicht ausgelieferten Verkauf öffnet ihr später dessen Details und wählt «Spiele jetzt übergeben». Dann wird die Menge einmalig vom Bestand abgezogen.
+
+**Beispiel für zwei Zahlungen:** Eine Rechnung über CHF 1'000 wird in zweimal CHF 500 bezahlt. Erfasst einen Verkauf über CHF 1'000. Öffnet ihn beim ersten Zahlungseingang und wählt «Zahlung erhalten» mit CHF 500, Datum und Empfängerkonto. Der offene Betrag sinkt auf CHF 500. Beim zweiten Eingang ergänzt ihr nochmals eine Zahlung über CHF 500 zur **gleichen Rechnung**. Danach ist sie bezahlt. Erstellt dafür keinen zweiten Verkauf und keine weitere Bestandsabgabe.
+
+Auch wenn ein Kollege Leon privat bezahlt, bleibt es eine normale Kundenzahlung zum zugehörigen Verkauf. Wählt als Empfänger «Leon». Das Geld wird dann auch in seiner Personenverrechnung berücksichtigt.
+
+## 7. Geschenke, Eigenbedarf und beschädigte Spiele
+
+Unter **«Bestand & Abgaben» → «Spiele abgeben / umlagern»** wählt ihr «Geschenk», «Eigenbedarf» oder «Beschädigt / verloren».
+
+Gebt Datum, Spiel, Charge, Ausgangslager und Menge an. Bei Geschenken könnt ihr den Empfänger als Kontakt auswählen. Die Menge verlässt euren Bestand; es entsteht kein Verkaufsumsatz. Die anteiligen Stückkosten werden in der internen Ergebniskalkulation berücksichtigt.
+
+Verkauft ihr ein Spiel für einen reduzierten Preis, erfasst ihr dagegen einen Verkauf mit diesem Stückpreis.
+
+Unter «Kontakte» → «Verlauf» seht ihr die Verkäufe, Geschenke und Zahlungseingänge für eine Person oder einen Laden.
+
+## 8. Private Vorleistungen und Geld weitergeben
+
+**«Konten & Verrechnung»** zeigt, wer Betriebsausgaben bezahlt und wer Verkaufsgeld erhalten hat. Positive Auslagen und privat erhaltene Erlöse werden gegeneinander verrechnet. Die Personenverrechnung bezieht sich immer auf den ganzen Verlag bis zum gewählten Enddatum, auch wenn oben ein einzelnes Spiel oder ein kürzerer Zeitraum ausgewählt ist.
+
+- **Der Verlag schuldet einer Person Geld:** Diese Person hat mehr für den Verlag ausgelegt, als sie bereits erhalten hat.
+- **Eine Person hält noch Geld für den Verlag:** Sie hat mehr Verkaufsgeld oder Verrechnungsgeld erhalten, als ihr durch ihre Auslagen zusteht.
+- **Ausgeglichen:** Die erfassten Auslagen, Erlöse und Verrechnungen gleichen sich aus.
+
+Wenn das Geschäftskonto eine private Vorleistung zurückzahlt, nutzt **«Verrechnung / Geldbewegung» → «Verrechnung / Rückerstattung»**, von «Geschäftskonto» an die jeweilige Person. Das ist keine zweite Ausgabe: Die ursprüngliche Rechnung ist bereits unter «Ausgaben» erfasst.
+
+Wenn Leon privat erhaltenes Kundengeld ans Geschäftskonto weitergibt, nutzt ebenfalls **«Verrechnung / Rückerstattung»**, von «Leon» an «Geschäftskonto». Das ist kein zweiter Zahlungseingang des Kunden. Die Kundenzahlung wurde bereits beim Verkauf erfasst.
+
+«Einlage» und «Entnahme» sind für zusätzliche Geldbewegungen vorgesehen, die ihr bewusst getrennt von dieser Auslagenverrechnung dokumentieren möchtet. Sie werden nicht als Verkaufsumsatz oder Betriebsausgabe und nicht als Rückzahlung einer privaten Vorleistung gerechnet. Nutzt zur Begleichung eines angezeigten Personensaldos deshalb «Verrechnung / Rückerstattung».
+
+## 9. Die Zahlen auf der Übersicht verstehen
+
+| Anzeige | Bedeutung |
+| --- | --- |
+| Verkaufsumsatz | Erfasste Verkäufe zum Verkaufsdatum, unabhängig davon, ob sie bereits bezahlt oder ausgeliefert sind. |
+| Von Kunden erhalten | Die tatsächlich erfassten Kundenzahlungen im gewählten Zeitraum. |
+| Bei Kunden noch offen | Rechnungsbeträge abzüglich Zahlungen bis zum gewählten Enddatum. |
+| Erfasste Kosten | Erfasste Ausgaben im Zeitraum, auch wenn sie noch offen sind. |
+| Zahlungsüberschuss | Kundenzahlungen minus bezahlte Betriebsausgaben im Zeitraum, unabhängig davon, ob Geld privat oder auf dem Geschäftskonto bewegt wurde. |
+| Kalkuliertes Ergebnis | Umsatz abzüglich anteiliger Stückkosten verkaufter oder anderweitig abgegebener Spiele und laufender Kosten. |
+| Eigener Bestand | Noch nicht abgegebene Spiele an allen eigenen Lagerorten einschliesslich Depot. |
+
+Das **kalkulierte Ergebnis ist eine Schätzung auf Basis eurer erfassten Daten**. Die gesamten Produktionskosten werden für diese Kalkulation auf die Charge verteilt. Kosten der noch vorhandenen Spiele liegen damit rechnerisch im Lager; sie werden nicht sofort vollständig vom Ergebnis abgezogen. Fehlende Rechnungen, insbesondere noch kommende Importkosten, beeinflussen die Aussage.
+
+Der **Zahlungsüberschuss ist kein Bankkontostand**. Er enthält auch privat bezahlte Ausgaben und privat erhaltenes Verkaufsgeld. Einlagen, Entnahmen und Auslagenrückzahlungen werden separat dokumentiert. Einen echten Bankkontostand müsst ihr weiterhin am Bankkonto prüfen.
+
+Oben könnt ihr nach Spiel und Zeitraum filtern und nach Einträgen suchen. Umsatz, Kosten und Zahlungen beziehen sich auf den Zeitraum. Bestand, produzierte Menge und offene Beträge zeigen den Stand bis zum Enddatum; ein alter Anfangsbestand verschwindet deshalb nicht durch ein späteres Startdatum. Beim Filter auf ein einzelnes Spiel werden allgemeine, keinem Spiel zugeordnete Verlagskosten nicht auf dieses Spiel verteilt.
+
+## 10. Belege, Korrekturen und Sicherungen
+
+**Belege:** Unter «Belege» oder in den Details einer Ausgabe, eines Verkaufs oder einer Charge könnt ihr PDF, JPG, PNG und WebP mit maximal 3 MB pro Datei hochladen. Ordnet die Datei dem passenden Vorgang zu. Die Dateien werden privat gespeichert und können nach Anmeldung heruntergeladen werden. Bewahrt wichtige Originalunterlagen zusätzlich in eurer eigenen Ablage auf.
+
+**Korrekturen:** Stammdaten wie Namen und Preisvorschläge könnt ihr bearbeiten. Gebuchte Verkäufe, Ausgaben, Zahlungen und Bestandsbewegungen werden bei einem Fehler mit Begründung storniert und korrekt neu erfasst. Storniert bei einem Verkauf oder einer Ausgabe zuerst die zugehörigen Zahlungen. Der Änderungsverlauf bleibt nachvollziehbar; mit dem gemeinsamen Konto zeigt er nicht, welche der beiden Personen die Bedienung vorgenommen hat.
+
+**Sicherungen:** Ladet unter «Verwaltung» regelmässig «Gesamte Daten als JSON» herunter, besonders vor grösseren Korrekturen. Der JSON-Export enthält eure erfassten Stammdaten und Buchungen sowie **Metadaten der Belege**, aber **nicht die Belegdateien selbst**. Auch Zugangsdaten sind nicht enthalten. Die angezeigten letzten Änderungen sind mit enthalten; dies ist kein vollständiges Datenbank-Backup.
+
+Sichert Belege deshalb zusätzlich durch Herunterladen. CSV-Exporte für Verkäufe, Ausgaben und Bestand eignen sich zum Öffnen in Excel oder für eine Auswertung mit einer Treuhandperson. Prüft vorher die gesetzten Filter und die Suche, da diese den jeweiligen CSV-Inhalt beeinflussen können. Der JSON-Export enthält die geladenen Grunddaten unabhängig von diesen Listenfiltern.
+
+Speichert Exporte und Belege in einer geschützten gemeinsamen Ablage, nicht im öffentlichen Website-Ordner oder im Git-Repository. Ein automatischer Import oder eine Wiederherstellung über einen Knopf ist derzeit nicht vorgesehen. Für eine Wiederherstellung braucht ihr administrative Unterstützung und zusätzlich zu den Daten auch die separat gesicherten Belegdateien.
+
+## 11. Technische Hinweise für die Administration
+
+Die öffentliche Website bleibt eine statische Website; der interne Bereich nutzt zusätzlich geschützte Vercel-API-Funktionen, Supabase Auth und eine private PostgreSQL-Datenstruktur. Finanzdaten liegen im Schema `spielhafen_internal`, Belege im privaten Speicher `spielhafen-belege`. Die API prüft Anmeldung, Authenticator-Stufe und die Kontofreigabe. Server-Zugangsdaten gehören ausschliesslich in die geschützten Umgebungsvariablen beziehungsweise lokal in die ignorierte `.env.local`, niemals in HTML, JavaScript des Browsers oder diese Anleitung.
+
+Für Änderungen am Code: Abhängigkeiten mit `npm ci` installieren, mit `npm test` prüfen und mit `npm run build` die Website in `dist` bauen. `db/intern.sql` enthält das Datenbankschema; `scripts/migrate-intern.cjs` wendet es mit den administrativen Verbindungsdaten an. Schemaänderungen und Startdaten werden nicht durch einen normalen Website-Build ausgeführt. Änderungen am Schema zuerst prüfen und vorhandene Daten sichern.
+
+`scripts/bootstrap-intern.cjs` richtet das freigegebene Konto, die vorgesehenen Startdaten und den privaten Belegspeicher ein. Es kann auch einen neuen einmaligen Passwort-Einrichtungslink erzeugen. Dafür wird es ausschliesslich administrativ mit den geschützten Umgebungsvariablen ausgeführt, beispielsweise `node --env-file=.env.local scripts/bootstrap-intern.cjs`. Der Link wird in `/private/tmp/spielhafen-intern-setup.json` lokal mit eingeschränkten Dateirechten abgelegt und nicht ins Terminal geschrieben. Diese Datei ist vertraulich: den Link nur der berechtigten Person sicher zugänglich machen und die Datei nach Verwendung entfernen. Ein vorhandener Authenticator wird durch dieses Skript nicht gelöscht; eine nötige Rücksetzung muss die Administration separat vornehmen und dabei die Berechtigung prüfen.
+
+Diese Übersicht hilft euch bei der internen Organisation und Vorbereitung von Unterlagen. Sie ersetzt keine Prüfung eurer Buchführung, Steuerunterlagen oder rechtlichen Pflichten durch eine zuständige Fachperson.
