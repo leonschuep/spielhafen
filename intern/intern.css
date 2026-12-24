@@ -66,13 +66,13 @@ input[type=checkbox]{display:inline-block;width:17px;min-height:0;height:17px;ve
 .panel-intro{font-size:12px;color:var(--muted);margin:8px 0 20px;max-width:850px}
 .metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px;margin-bottom:24px}
 .metric{padding:22px;background:white;border:1px solid var(--line);border-radius:14px;min-width:0}
-.metric.featured{background:var(--blue);color:white;border-color:var(--blue)}
+.metric.featured{background:#e6edf4;color:var(--blue);border-color:#d5dfea}
 .metric-label{font-size:11px;color:var(--muted);margin-bottom:10px}
-.featured .metric-label{color:#e0e6f0}
+.featured .metric-label{color:var(--blue)}
 .metric-value{font-size:28px;font-weight:650;letter-spacing:-1px;font-variant-numeric:tabular-nums}
 
 .metric-value.negative{color:var(--red)}
-.featured .negative{color:#ffd2c4}
+.featured .negative{color:var(--red)}
 .stat-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;background:var(--paper);border:1px solid #e8e3d6;padding:22px;border-radius:14px;margin-bottom:24px}
 .stat-strip .metric-value{font-size:24px}
 .stat-strip .metric-label{margin-bottom:5px}
@@ -80,6 +80,7 @@ input[type=checkbox]{display:inline-block;width:17px;min-height:0;height:17px;ve
 .action-tiles{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:25px}
 .action-tile{width:auto;flex:0 0 auto;padding:11px 18px}
 .action-tile:hover{background:#1c3062}
+.action-tile svg{width:18px;height:18px;flex-shrink:0}
 
 .table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}

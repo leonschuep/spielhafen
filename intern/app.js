@@ -151,6 +151,7 @@ function navIcon(name) {
     cards:['M8 5 5 4a2 2 0 0 0-2 2L1.8 17a2 2 0 0 0 1.7 2.2l3 .4','M10 3h10a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z','m15 9 3 3-3 3-3-3Z'],
     box:['M3 8h18v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z','m3 8 3-5h12l3 5M12 3v18M3 13h18'],
     money:['M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z','M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z','M5 9v6M19 9v6'],
+    receive:['M12 2v12m-4-4 4 4 4-4','M3 13v7a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-7','M3 16h5l2 3h4l2-3h5'],
     people:['M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z','M2 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2','M18 4a3.5 3.5 0 0 1 0 7M21 21v-2a6 6 0 0 0-3-5'],
     exchange:['M3 7h18l-4-4','M21 17H3l4 4','M21 7l-4 4M3 17l4-4'],
     document:['M14 2H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9Z','M14 2v7h7M7 13h10M7 17h7'],
@@ -174,15 +175,20 @@ function renderView() {
   $('#view-content').replaceChildren(...(Array.isArray(output)?output:[output]));
   if(currentView==='settings')void renderAdditionalAuthenticator($('#authenticator-settings'));
 }
+function actionButton(label,iconName,onClick) {
+  const control=button('',onClick,'button action-tile');
+  control.append(navIcon(iconName),el('span',{},label));
+  return control;
+}
 function renderOverview() {
   const t=state.summary.totals||{};
   const rows=state.summary.sale_balances||[];
   const openSales=rows.filter(r=>r.open_cents>0).map(b=>({sale:state.sales.find(s=>s.id===b.sale_id),...b})).filter(r=>r.sale&&!r.sale.voided_at).filter(r=>searchable(r,[nameOf('contacts',r.sale.contact_id)]));
   return [
     el('div',{class:'action-tiles'},[
-      button('Kosten erfassen',()=>showEntry('expense'),'button action-tile'),
-      button('Verkauf / Geschenk',()=>showEntry('sale'),'button action-tile'),
-      button('Zahlung erhalten',()=>showEntry('payment'),'button action-tile')
+      actionButton('Kosten erfassen','money',()=>showEntry('expense')),
+      actionButton('Verkauf / Geschenk','box',()=>showEntry('sale')),
+      actionButton('Zahlung erhalten','receive',()=>showEntry('payment'))
     ]),
     el('div',{class:'metric-grid'},[
       metric('Verkaufsumsatz',money(t.revenue_cents),true),
