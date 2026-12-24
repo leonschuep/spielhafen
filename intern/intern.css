@@ -26,7 +26,8 @@ small{font-size:12px}
 .wordmark img{object-fit:contain}
 .wordmark small{display:block;font:9px system-ui,sans-serif;letter-spacing:1.6px;margin-top:8px}
 .nav-item{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-radius:9px;text-align:left;padding:12px 14px;color:#566074;font-size:13px;margin-bottom:4px;transition:background .2s,color .2s}
-.nav-symbol{font-size:17px;width:22px;text-align:center}
+.nav-symbol{display:inline-flex;width:23px;height:23px;flex-shrink:0;align-items:center;justify-content:center;color:var(--blue)}
+.nav-symbol svg{display:block;width:22px;height:22px}
 .nav-item:hover{background:#f0eee7}
 .nav-item[aria-current=page]{color:var(--blue);background:#e8edf4;font-weight:650}
 .sidebar-bottom{margin-top:auto;border-top:1px solid var(--line);padding:18px 10px 0;display:grid;gap:12px;font-size:11px}
@@ -67,19 +68,19 @@ input[type=checkbox]{display:inline-block;width:17px;min-height:0;height:17px;ve
 .metric{padding:22px;background:white;border:1px solid var(--line);border-radius:14px;min-width:0}
 .metric.featured{background:var(--blue);color:white;border-color:var(--blue)}
 .metric-label{font-size:11px;color:var(--muted);margin-bottom:10px}
-.featured .metric-label,.featured .metric-note{color:#e0e6f0}
+.featured .metric-label{color:#e0e6f0}
 .metric-value{font-size:28px;font-weight:650;letter-spacing:-1px;font-variant-numeric:tabular-nums}
-.metric-note{font-size:10px;margin-top:9px;color:var(--muted)}
+
 .metric-value.negative{color:var(--red)}
 .featured .negative{color:#ffd2c4}
 .stat-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;background:var(--paper);border:1px solid #e8e3d6;padding:22px;border-radius:14px;margin-bottom:24px}
 .stat-strip .metric-value{font-size:24px}
 .stat-strip .metric-label{margin-bottom:5px}
 .dashboard-columns{display:grid;grid-template-columns:1.15fr 1fr;gap:24px}
-.action-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:25px}
-.action-tile{display:flex;gap:12px;align-items:center;text-align:left;border:1px solid #d6dde6;background:white;border-radius:11px;padding:17px;color:var(--blue);font-size:12px}
-.action-tile:hover{border-color:var(--blue);background:#f9fbfd}
-.action-tile>span{font-size:22px}
+.action-tiles{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:25px}
+.action-tile{width:auto;flex:0 0 auto;padding:11px 18px}
+.action-tile:hover{background:#1c3062}
+
 .table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
 th{text-align:left;font-size:10px;color:var(--muted);font-weight:600;letter-spacing:.3px;padding:12px 11px;border-bottom:1px solid var(--line);background:#f8fafb}
@@ -167,7 +168,7 @@ dialog::backdrop{background:#1c294b66;backdrop-filter:blur(3px)}
 
 @media(max-width:850px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .stat-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
-.action-tiles{grid-template-columns:1fr}
+
 .panel{padding:20px}
 .page-heading{align-items:start}
 .page-heading .button{white-space:nowrap}
@@ -193,7 +194,7 @@ h1{font-size:25px}
 .metric{padding:16px 14px;border-radius:12px}
 .metric-value{font-size:22px}
 .metric-label{font-size:10px}
-.metric-note{font-size:9px}
+
 .stat-strip{padding:17px;gap:18px 12px}
 .stat-strip .metric-value{font-size:22px}
 .stat-strip .metric-label{font-size:9px}

@@ -232,7 +232,7 @@ async function completeLogin(view) {
 }
 
 function showLogin(view, message = '') {
-  const { card, status } = screen(view, 'Willkommen zurück', 'Melde dich mit eurem gemeinsamen Konto und anschliessend mit dem Authenticator an.');
+  const { card, status } = screen(view, 'Willkommen zurück');
   const form = node('form', 'auth-form');
   const email = field(form, 'E-Mail', { type: 'email', name: 'email', autocomplete: 'username', maxLength: 254 });
   const password = field(form, 'Passwort', { type: 'password', name: 'password', autocomplete: 'current-password', maxLength: 256 });

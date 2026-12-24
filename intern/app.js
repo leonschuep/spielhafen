@@ -53,7 +53,8 @@ function panel(title, intro, children = []) { return el('section',{class:'panel'
 function empty(title, text, action) { return el('div',{class:'empty-state'},[el('h3',{},title),el('p',{},text),action]); }
 function actions(children) { return el('div',{class:'view-actions'},children); }
 function rowActions(children) { return el('div',{class:'row-actions'},children); }
-function metric(label, value, note = '', featured = false, negative = false) { return el('article',{class:`metric${featured?' featured':''}`},[el('p',{class:'metric-label'},label),el('p',{class:`metric-value${negative?' negative':''}`},value),note ? el('p',{class:'metric-note'},note) : null]); }
+function metric(label, value, featured = false, negative = false) { return el('article',{class:`metric${featured?' featured':''}`},[el('p',{class:'metric-label'},label),el('p',{class:`metric-value${negative?' negative':''}`},value)]); }
+
 function table(columns, rows, none = 'Noch keine Einträge vorhanden.') {
   if (!rows.length) return empty('Hier ist noch Platz.',none);
   const head=el('thead',{},el('tr',{},columns.map(c=>el('th',{scope:'col',class:c.numeric?'numeric':''},c.label))));
@@ -134,15 +135,34 @@ function syncGameFilter() {
 }
 
 const views = [
-  ['overview','◈','Übersicht','UNSER VERLAG','Die wichtigsten Zahlen und die nächsten Schritte.'],
-  ['games','▤','Spiele & Produktion','DIE GRUNDLAGE','Spiele und Produktionschargen an einem Ort.'],
-  ['sales','↗','Verkäufe & Abgaben','EINNAHMEN','Verkäufe, Teilzahlungen und offene Kundenbeträge.'],
-  ['expenses','↙','Ausgaben','KOSTEN','Betriebskosten und dazugehörige Zahlungen.'],
-  ['contacts','◉','Kontakte','MENSCHEN & LÄDEN','Wer schon Spiele erhalten hat und welche Beträge noch offen sind.'],
-  ['accounts','⇄','Konten & Verrechnung','GEMEINSAM FINANZIERT','Private Auslagen und erhaltenes Verkaufsgeld nachvollziehbar verrechnen.'],
-  ['documents','▱','Belege','PRIVATE DOKUMENTE','Rechnungen, Belegfotos und Produktionsunterlagen.'],
-  ['settings','⚙','Verwaltung','GUT ORGANISIERT','Kategorien, Lagerorte, Datenexport und Änderungsverlauf.']
+  ['overview','overview','Übersicht'],
+  ['games','cards','Spiele & Produktion'],
+  ['sales','box','Verkäufe & Abgaben'],
+  ['expenses','money','Ausgaben'],
+  ['contacts','people','Kontakte'],
+  ['accounts','exchange','Konten & Verrechnung'],
+  ['documents','document','Belege'],
+  ['settings','settings','Verwaltung']
 ];
+// Eigene SVG-Linienicons: auf Handy und Computer immer gleich dargestellt.
+function navIcon(name) {
+  const paths={
+    overview:['M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z','M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z','M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z','M15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z'],
+    cards:['M8 5 5 4a2 2 0 0 0-2 2L1.8 17a2 2 0 0 0 1.7 2.2l3 .4','M10 3h10a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z','m15 9 3 3-3 3-3-3Z'],
+    box:['M3 8h18v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z','m3 8 3-5h12l3 5M12 3v18M3 13h18'],
+    money:['M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z','M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z','M5 9v6M19 9v6'],
+    people:['M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z','M2 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2','M18 4a3.5 3.5 0 0 1 0 7M21 21v-2a6 6 0 0 0-3-5'],
+    exchange:['M3 7h18l-4-4','M21 17H3l4 4','M21 7l-4 4M3 17l4-4'],
+    document:['M14 2H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9Z','M14 2v7h7M7 13h10M7 17h7'],
+    settings:['M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1Z','M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z']
+  };
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');
+  for(const [key,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'2','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false'}))svg.setAttribute(key,value);
+  for(const d of paths[name]||paths.document){const path=document.createElementNS(ns,'path');path.setAttribute('d',d);svg.append(path);}
+  return svg;
+}
+
 function selectView(view) {currentView=view;closeMenu();renderView();}
 function renderView() {
   if(!state)return;
@@ -158,24 +178,22 @@ function renderOverview() {
   const t=state.summary.totals||{};
   const rows=state.summary.sale_balances||[];
   const openSales=rows.filter(r=>r.open_cents>0).map(b=>({sale:state.sales.find(s=>s.id===b.sale_id),...b})).filter(r=>r.sale&&!r.sale.voided_at).filter(r=>searchable(r,[nameOf('contacts',r.sale.contact_id)]));
-  const pendingCosts=state.summary.provisional_costs??t.provisional_costs;
   return [
     el('div',{class:'action-tiles'},[
-      button('Kosten erfassen',()=>showEntry('expense'),'action-tile'),
-      button('Verkauf / Geschenk',()=>showEntry('sale'),'action-tile'),
-      button('Zahlung erhalten',()=>showEntry('payment'),'action-tile')
+      button('Kosten erfassen',()=>showEntry('expense'),'button action-tile'),
+      button('Verkauf / Geschenk',()=>showEntry('sale'),'button action-tile'),
+      button('Zahlung erhalten',()=>showEntry('payment'),'button action-tile')
     ]),
     el('div',{class:'metric-grid'},[
-      metric('Verkaufsumsatz',money(t.revenue_cents),'Erfasste Verkäufe, unabhängig vom Zahlungseingang.',true),
-      metric('Kalkuliertes Ergebnis',money(t.estimated_result_cents),'Interne Kalkulation mit Stückkosten und übrigen Ausgaben.',false,t.estimated_result_cents<0),
-      metric('Zahlungsüberschuss',money(t.cash_surplus_cents),'Kundenzahlungen minus bezahlte Betriebsausgaben.',false,t.cash_surplus_cents<0),
-      metric('Von Kunden erhalten',money(t.received_cents),'Tatsächlich erfasste Zahlungseingänge.'),
-      metric('Bei Kunden noch offen',money(t.open_receivables_cents),'Offene Beträge zum gewählten Enddatum.'),
-      metric('Erfasste Kosten',money(t.expenses_cents),`Davon bezahlt: ${money(t.paid_expenses_cents)}`)
+      metric('Verkaufsumsatz',money(t.revenue_cents),true),
+      metric('Kalkuliertes Ergebnis',money(t.estimated_result_cents),false,t.estimated_result_cents<0),
+      metric('Zahlungsüberschuss',money(t.cash_surplus_cents),false,t.cash_surplus_cents<0),
+      metric('Von Kunden erhalten',money(t.received_cents)),
+      metric('Bei Kunden noch offen',money(t.open_receivables_cents)),
+      metric('Erfasste Kosten',money(t.expenses_cents))
     ]),
-    pendingCosts ? notice('Die Stückkosten sind vorläufig: Bei mindestens einer Charge sind noch nicht alle Kosten erfasst. Ergänzt beispielsweise Zoll und Depotgebühren, bevor ihr die Kosten als vollständig markiert.','warning') : null,
     el('div',{class:'stat-strip'},[
-      metric('Produziert',count(t.produced)),metric('Eigener Bestand',count(t.stock),''),metric('Verkauft & übergeben',count(t.sold)),metric('Verschenkt',count(t.gift)),metric('Eigenbedarf',count(t.own_use))
+      metric('Produziert',count(t.produced)),metric('Eigener Bestand',count(t.stock)),metric('Verkauft & übergeben',count(t.sold)),metric('Verschenkt',count(t.gift)),metric('Eigenbedarf',count(t.own_use))
     ].map(node=>{node.className='';return node;})),
     el('div',{class:'dashboard-columns'},[
       panel('Offene Kundenbeträge','Mehrere Zahlungen können zu derselben Rechnung gehören.',[
@@ -184,8 +202,7 @@ function renderOverview() {
       panel('Bestand nach Lagerort','',[
         stockTable((state.summary.stock||[]).filter(r=>r.quantity!==0&&searchable(r,[nameOf('games',r.game_id),nameOf('locations',r.location_id)])))
       ])
-    ]),
-    notice('Der Zahlungsüberschuss ist kein Bankkontostand. Private Einlagen, Entnahmen und Rückerstattungen werden separat erfasst. Bestandszahlen und offene Beträge zeigen den Stand zum Enddatum; Umsatz und Zahlungen beziehen sich auf den gewählten Zeitraum.')
+    ])
   ].filter(Boolean);
 }
 function stockTable(rows) {
@@ -602,7 +619,7 @@ async function startApp() {
   $('#view-content').replaceChildren(el('div',{class:'loading-skeleton'},'Gemeinsame Verlagsdaten werden geladen …'));
   await loadState();
 }
-$('#section-nav').replaceChildren(...views.map(([id,symbol,label])=>{const b=button('',()=>selectView(id),'nav-item');b.dataset.view=id;b.append(el('span',{class:'nav-symbol','aria-hidden':'true'},symbol),el('span',{},label));return b;}));
+$('#section-nav').replaceChildren(...views.map(([id,iconName,label])=>{const b=button('',()=>selectView(id),'nav-item');b.dataset.view=id;b.append(el('span',{class:'nav-symbol','aria-hidden':'true'},navIcon(iconName)),el('span',{},label));return b;}));
 $('#menu-button').addEventListener('click',()=>{const open=!$('#sidebar').classList.contains('open');$('#sidebar').classList.toggle('open',open);$('#sidebar-shade').hidden=!open;$('#menu-button').setAttribute('aria-expanded',String(open));});
 $('#sidebar-shade').addEventListener('click',closeMenu);
 $('#dialog-close').addEventListener('click',closeDialog);
