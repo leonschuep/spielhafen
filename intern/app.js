@@ -18,6 +18,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 const dateText = value => value ? new Intl.DateTimeFormat('de-CH').format(new Date(String(value).slice(0,10) + 'T12:00:00')) : '—';
 const amountInput = cents => cents === null || cents === undefined ? '' : (Number(cents) / 100).toFixed(2);
 const nameOf = (collection, id) => state?.[collection]?.find(item => item.id === id)?.name || (id ? 'Nicht mehr verfügbar' : '—');
+const categoryNames = expense => (expense.category_ids?.length?expense.category_ids:[expense.category_id]).map(id=>nameOf('categories',id)).join(', ');
 const active = rows => (rows || []).filter(row => !row.voided_at);
 const saleBalance = id => state?.summary?.sale_balances?.find(row => row.sale_id === id);
 const expenseBalance = id => state?.summary?.expense_balances?.find(row => row.expense_id === id);
@@ -63,7 +64,7 @@ function searchable(row, extras = []) { return !filters.search || [JSON.stringif
 function inPeriod(value) { const d=String(value||'').slice(0,10); return (!filters.from||d>=filters.from)&&(!filters.to||d<=filters.to); }
 function forGame(row) { return !filters.game_id || row.game_id === filters.game_id; }
 function saleRows() { return active(state.sales).filter(row=>forGame(row)&&inPeriod(row.sold_on)&&searchable(row,[nameOf('contacts',row.contact_id),nameOf('games',row.game_id)])); }
-function expenseRows() { return active(state.expenses).filter(row=>forGame(row)&&inPeriod(row.incurred_on)&&searchable(row,[nameOf('categories',row.category_id),nameOf('contacts',row.contact_id),nameOf('games',row.game_id)])); }
+function expenseRows() { return active(state.expenses).filter(row=>forGame(row)&&inPeriod(row.incurred_on)&&searchable(row,[categoryNames(row),nameOf('contacts',row.contact_id),nameOf('games',row.game_id)])); }
 function movementRows() { return active(state.movements).filter(row=>forGame(row)&&inPeriod(row.moved_on)&&searchable(row,[nameOf('contacts',row.contact_id),nameOf('games',row.game_id),movementNames[row.kind]])); }
 // Formularvorschläge verwenden den heutigen Gesamtbestand, unabhängig vom Listenfilter.
 function freeStock(batchId,locationId) {
@@ -222,7 +223,7 @@ function renderExpenses() {
   const rows=expenseRows().sort((a,b)=>String(b.incurred_on).localeCompare(a.incurred_on));
   return [actions([button('+ Kosten erfassen',()=>showEntry('expense')),button('+ Ausgabe bezahlen',()=>showEntry('expense_payment'),'button secondary')]),
     panel('Ausgaben','Produktion, Transport, Zoll und Depotkosten können einer Charge zugeordnet werden. Allgemeine Kosten bleiben beim Verlag.',[
-      table([{label:'Datum',cell:e=>dateText(e.incurred_on)},{label:'Beschreibung',cell:e=>el('span',{},[e.description,el('small',{class:'cell-note'},nameOf('categories',e.category_id))])},{label:'Spiel',cell:e=>e.game_id?nameOf('games',e.game_id):'Allgemeiner Verlag'},{label:'Betrag',numeric:true,cell:e=>money(e.amount_cents)},{label:'Offen',numeric:true,cell:e=>money(expenseBalance(e.id)?.open_cents??e.amount_cents)},{label:'Status',cell:e=>balanceTag(expenseBalance(e.id)?.open_cents??e.amount_cents,expenseBalance(e.id)?.paid_cents)},{label:'',cell:e=>button('Öffnen',()=>showExpense(e.id),'text-button')}],rows,'Die ungefähren bisherigen Produktionskosten wurden nicht vorgebucht. Erfasst hier die tatsächlichen CHF-Beträge.')
+      table([{label:'Datum',cell:e=>dateText(e.incurred_on)},{label:'Beschreibung',cell:e=>el('span',{},[e.description,el('small',{class:'cell-note'},categoryNames(e))])},{label:'Spiel',cell:e=>e.game_id?nameOf('games',e.game_id):'Allgemeiner Verlag'},{label:'Betrag',numeric:true,cell:e=>money(e.amount_cents)},{label:'Offen',numeric:true,cell:e=>money(expenseBalance(e.id)?.open_cents??e.amount_cents)},{label:'Status',cell:e=>balanceTag(expenseBalance(e.id)?.open_cents??e.amount_cents,expenseBalance(e.id)?.paid_cents)},{label:'',cell:e=>button('Öffnen',()=>showExpense(e.id),'text-button')}],rows,'Die ungefähren bisherigen Produktionskosten wurden nicht vorgebucht. Erfasst hier die tatsächlichen CHF-Beträge.')
     ])
   ];
 }
@@ -258,7 +259,7 @@ function renderSettings() {
     panel('Authenticator','',[el('div',{id:'authenticator-settings'})]),
     panel('Kostenkategorien','Aktivierte Stückkosten-Kategorien gehen in die Kalkulation der zugeordneten Produktionscharge ein.',[
       actions([button('+ Kategorie',()=>showEntry('category'),'button secondary small')]),
-      table([{label:'Kategorie',key:'name'},{label:'Zu Stückkosten zählen',cell:c=>tag(c.capitalized?'Ja':'Nein',c.capitalized?'green':'')},{label:'',cell:c=>button('Bearbeiten',()=>showEntry('category',c,c.id),'text-button')}],state.categories.filter(c=>searchable(c)))
+      table([{label:'Kategorie',key:'name'},{label:'Zu Stückkosten zählen',cell:c=>tag(c.capitalized?'Ja':'Nein',c.capitalized?'green':'')},{label:'',cell:c=>button('Bearbeiten',()=>showEntry('category',c,c.id),'text-button')}],state.categories.filter(c=>c.name!=='Produktion & Shipping'&&searchable(c)))
     ]),
     panel('Lagerorte','Eine Umlagerung verändert den Gesamtbestand nicht.',[
       actions([button('+ Lagerort',()=>showEntry('location'),'button secondary small')]),
@@ -290,7 +291,7 @@ function specs(kind, edit) {
     movement:{title:'Abgabe / Lagerwechsel',fields:[field('kind','Art der Bewegung','select',{options:Object.entries(movementNames).filter(([k])=>['gift','own_use','damage','transfer'].includes(k)).map(([value,label])=>({value,label})),default:'gift'}),field('moved_on','Datum','date',{required:true,default:today()}),...gameFields,field('from_location_id','Aus diesem Lagerort','select',{collection:'locations',required:true}),field('to_location_id','In diesen Lagerort','select',{collection:'locations',when:v=>v.kind==='transfer',required:true}),field('contact_id','Empfänger / Kontakt','select',{collection:'contacts',when:v=>v.kind==='gift'}),field('contact_name','Name des neuen Kontakts','text',{max:160,when:v=>v.kind==='gift'&&!v.contact_id}),field('quantity','Stückzahl','number',{required:true}),field('note','Notiz','textarea',{full:true,max:2000})]},
     sale:{title:'Verkauf / Geschenk erfassen',fields:[field('contact_id','Kontakt / Händler','select',{collection:'contacts',empty:'Neuen Kontakt eintragen …'}),field('contact_name','Name des neuen Kontakts','text',{max:160,required:true,when:v=>!v.contact_id}),field('sold_on','Verkaufsdatum','date',{required:true,default:today()}),...gameFields,field('location_id','Lagerort für Übergabe','select',{collection:'locations',required:true}),field('quantity','Stückzahl','number',{required:true}),field('unit_price_cents','Vereinbarter Stückpreis in CHF','money',{required:true,help:'Für ein Geschenk 0 CHF eintragen.'}),field('invoice_number','Rechnungsnummer','text',{max:100}),field('due_on','Fällig am','date'),field('delivered','Spiele wurden bereits übergeben','checkbox',{default:true,help:'Bei Übergabe wird der Bestand einmalig reduziert. Sonst bleibt der Verkauf als noch zu liefern erfasst.'}),field('note','Notiz','textarea',{full:true,max:2000}),field('first_payment_cents','Bereits erhaltene erste Zahlung in CHF','money',{help:'Optional. Spätere Teilzahlungen können jederzeit ergänzt werden.'}),field('account_id','Erste Zahlung erhalten auf','select',{collection:'accounts',when:v=>Boolean(v.first_payment_cents)}),field('paid_on','Datum der ersten Zahlung','date',{default:today(),when:v=>Boolean(v.first_payment_cents)})]},
     payment:{title:'Zahlung erhalten',fields:[field('sale_id','Zugehöriger Verkauf','select',{required:true,options:active(state.sales).map(s=>({value:s.id,label:`${nameOf('contacts',s.contact_id)} · ${dateText(s.sold_on)} · offen ${money(saleBalance(s.id)?.open_cents??s.total_cents)}`}))}),field('amount_cents','Erhaltener Betrag in CHF','money',{required:true}),accountField,paidDate,field('note','Notiz','textarea',{full:true,max:2000})]},
-    expense:{title:'Kosten erfassen',fields:[field('description','Wofür sind die Kosten?','text',{required:true,full:true,max:500}),field('amount_cents','Betrag in CHF','money',{required:true,help:'Bei einer Fremdwährungsrechnung den tatsächlich bezahlten / umgerechneten CHF-Betrag eintragen.'}),field('incurred_on','Belegdatum','date',{required:true,default:today()}),field('game_id','Zugehöriges Spiel','select',{collection:'games',empty:'Allgemeine Verlagskosten'}),field('batch_id','Zugehörige Charge','select',{collection:'batches',help:'Produktion, Transport und Einfuhr einer Charge zuordnen.'}),field('category_id','Kostenkategorie','select',{collection:'categories',required:true}),field('contact_id','Lieferant / Kontakt','select',{collection:'contacts'}),field('account_id','Bereits bezahlt durch','select',{collection:'accounts',empty:'Noch nicht bezahlt',help:'Wählt Leon, Florens, das Geschäftskonto oder eine andere Person.'}),field('paid_on','Bezahlt am','date',{default:today(),when:v=>Boolean(v.account_id)})]},
+    expense:{title:'Kosten erfassen',fields:[field('description','Wofür sind die Kosten?','text',{required:true,full:true,max:500}),field('amount_cents','Betrag in CHF','money',{required:true,help:'Bei einer Fremdwährungsrechnung den tatsächlich bezahlten / umgerechneten CHF-Betrag eintragen.'}),field('incurred_on','Belegdatum','date',{required:true,default:today()}),field('game_id','Zugehöriges Spiel','select',{collection:'games',empty:'Allgemeine Verlagskosten'}),field('batch_id','Zugehörige Charge','select',{collection:'batches',help:'Produktion, Transport und Einfuhr einer Charge zuordnen.'}),field('category_ids','Kostenkategorien','categories',{required:true,full:true}),field('contact_id','Lieferant / Kontakt','select',{collection:'contacts'}),field('account_id','Bereits bezahlt durch','select',{collection:'accounts',empty:'Noch nicht bezahlt',help:'Wählt Leon, Florens, das Geschäftskonto oder eine andere Person.'}),field('paid_on','Bezahlt am','date',{default:today(),when:v=>Boolean(v.account_id)})]},
     expense_payment:{title:'Ausgabe bezahlen',fields:[field('expense_id','Zugehörige Ausgabe','select',{required:true,options:active(state.expenses).map(e=>({value:e.id,label:`${e.description} · offen ${money(expenseBalance(e.id)?.open_cents??e.amount_cents)}`}))}),field('amount_cents','Bezahlter Betrag in CHF','money',{required:true}),field('account_id','Bezahlt durch','select',{collection:'accounts',required:true}),paidDate,field('note','Notiz','textarea',{full:true,max:2000})]},
     transfer:{title:'Verrechnung / Geldbewegung',fields:[field('kind','Art','select',{options:Object.entries(transferNames).map(([value,label])=>({value,label})),default:'settlement'}),field('transferred_on','Datum','date',{required:true,default:today()}),field('from_account_id','Von Konto / Person','select',{collection:'accounts',required:true}),field('to_account_id','An Konto / Person','select',{collection:'accounts',required:true}),field('amount_cents','Betrag in CHF','money',{required:true}),field('note','Notiz','textarea',{full:true,max:2000})]}
   };
@@ -319,11 +320,17 @@ function showEntry(kind,initial={},editId=null) {
   const expenseId=kind==='expense'&&!editId?crypto.randomUUID():null;
   const progress={saved:false};
   const receipt=expenseId?el('input',{id:'expense-receipt',type:'file',accept:'.pdf,.jpg,.jpeg,.png,.webp'}):null;
-  const data=()=>Object.fromEntries(Object.entries(inputs).map(([name,input])=>[name,input.type==='checkbox'?input.checked:input.value]));
+  const data=()=>Object.fromEntries(Object.entries(inputs).map(([name,input])=>[name,input.tagName==='FIELDSET'?[...input.querySelectorAll('input:checked')].map(c=>c.value):input.type==='checkbox'?input.checked:input.value]));
   for(const f of spec.fields) {
     const id=`entry-${f.name}`;
     let input;
-    if(f.type==='select') {
+    if(f.type==='categories') {
+      input=el('fieldset',{id,class:'category-choices'},[el('legend',{},f.label+' *')]);
+      for(const category of state.categories.filter(c=>c.name!=='Produktion & Shipping')) {
+        const checkbox=el('input',{type:'checkbox',value:category.id,checked:(initial.category_ids||[initial.category_id]).includes(category.id)});
+        input.append(el('label',{class:'category-choice'},[checkbox,category.name]));
+      }
+    } else if(f.type==='select') {
       input=el('select',{id,name:f.name});
       input.append(el('option',{value:''},f.empty||(f.required?'Bitte auswählen …':'Keine Angabe')));
       for(const option of f.options||collectionOptions(f.collection))input.append(el('option',{value:option.value},option.label));
@@ -331,11 +338,12 @@ function showEntry(kind,initial={},editId=null) {
     else input=el('input',{id,name:f.name,type:['money','percent'].includes(f.type)?'text':f.type,inputmode:['money','percent'].includes(f.type)?'decimal':f.type==='number'?'numeric':null,min:f.type==='number'?1:null,step:f.type==='number'?1:null,maxlength:f.max,placeholder:f.placeholder,autocomplete:'off'});
     input.required=Boolean(f.required);input.disabled=Boolean(f.locked);
     const original=initial[f.name];
-    if(f.type==='checkbox')input.checked=original??f.default??false;
+    if(f.type==='categories'){}
+    else if(f.type==='checkbox')input.checked=original??f.default??false;
     else if(f.type==='money'||f.type==='percent')input.value=original!==undefined&&original!==null?amountInput(original):f.default??'';
     else input.value=original??f.default??'';
     inputs[f.name]=input;
-    const label=el('label',{for:id,class:f.type==='checkbox'?'check-field':''},f.type==='checkbox'?[input,f.label]:[f.label+(f.required?' *':''),input]);
+    const label=f.type==='categories'?input:el('label',{for:id,class:f.type==='checkbox'?'check-field':''},f.type==='checkbox'?[input,f.label]:[f.label+(f.required?' *':''),input]);
     const wrapper=el('div',{class:`form-field${f.full?' full':''}`},[label,f.help?el('p',{class:'field-help'},f.help):null]);
     fields.append(wrapper);wrappers[f.name]=wrapper;
   }
@@ -387,7 +395,8 @@ function showEntry(kind,initial={},editId=null) {
         if(f.locked&&editId)continue;
         if(f.when&&!f.when(values))continue;
         let value=values[f.name];
-        if(f.type==='money')value=parseMoney(value,f.label,!f.required);
+        if(f.type==='categories'){if(!value.length)throw new Error('Bitte mindestens eine Kostenkategorie auswählen.');}
+        else if(f.type==='money')value=parseMoney(value,f.label,!f.required);
         else if(f.type==='percent'){value=parseMoney(value,f.label,true);if(value!==null&&value>10000)throw new Error('Der Verlagsanteil muss zwischen 0 und 100 % liegen.');}
         else if(f.type==='number'){value=Number(value);if(!Number.isSafeInteger(value)||value<1)throw new Error(`${f.label}: Bitte eine positive ganze Zahl eingeben.`);}
         else if(f.type!=='checkbox')value=String(value||'').trim()||null;
@@ -451,7 +460,7 @@ function showExpense(id) {
   const paid=payments.reduce((sum,p)=>sum+Number(p.amount_cents),0);const open=Number(expense.amount_cents)-paid;
   const content=el('div',{class:'dialog-detail'},[
     balanceTag(open,paid),facts([['Kosten',money(expense.amount_cents)],['Bezahlt',money(paid)],['Noch offen',money(open)]]),
-    detailsList([['Beschreibung',expense.description],['Datum',dateText(expense.incurred_on)],['Kategorie',nameOf('categories',expense.category_id)],['Zuordnung',expense.game_id?`${nameOf('games',expense.game_id)}${expense.batch_id?' · '+nameOf('batches',expense.batch_id):''}`:'Allgemeine Verlagskosten'],['Lieferant / Kontakt',nameOf('contacts',expense.contact_id)]]),
+    detailsList([['Beschreibung',expense.description],['Datum',dateText(expense.incurred_on)],['Kategorien',categoryNames(expense)],['Zuordnung',expense.game_id?`${nameOf('games',expense.game_id)}${expense.batch_id?' · '+nameOf('batches',expense.batch_id):''}`:'Allgemeine Verlagskosten'],['Lieferant / Kontakt',nameOf('contacts',expense.contact_id)]]),
     el('div',{class:'detail-actions'},[button('+ Zahlung erfassen',()=>showEntry('expense_payment',{expense_id:id,amount_cents:Math.max(0,open)})),button('Ausgabe stornieren',()=>showVoid('expense',id),'text-button danger')]),
     el('h3',{class:'detail-heading'},'Wer hat bezahlt?'),
     table([{label:'Datum',cell:p=>dateText(p.paid_on)},{label:'Bezahlt durch',cell:p=>nameOf('accounts',p.account_id)},{label:'Betrag',numeric:true,cell:p=>money(p.amount_cents)},{label:'',cell:p=>button('Stornieren',()=>showVoid('expense_payment',p.id),'text-button danger')}],payments,'Noch keine Zahlung erfasst.'),
@@ -575,7 +584,7 @@ function csvCell(value) {
 function exportCSV(kind) {
   let rows;
   if(kind==='sales')rows=[['Datum','Kontakt','Spiel','Stückzahl','Stückpreis CHF','Verkaufsbetrag CHF','Erhalten CHF','Offen CHF','Übergeben','Rechnungsnummer'],...saleRows().map(s=>[s.sold_on,nameOf('contacts',s.contact_id),nameOf('games',s.game_id),s.quantity,(s.unit_price_cents/100).toFixed(2),(s.total_cents/100).toFixed(2),((saleBalance(s.id)?.paid_cents||0)/100).toFixed(2),((saleBalance(s.id)?.open_cents??s.total_cents)/100).toFixed(2),s.delivered?'Ja':'Nein',s.invoice_number||''])];
-  else if(kind==='expenses')rows=[['Datum','Beschreibung','Kategorie','Spiel','Charge','Betrag CHF','Bezahlt CHF','Offen CHF'],...expenseRows().map(e=>[e.incurred_on,e.description,nameOf('categories',e.category_id),e.game_id?nameOf('games',e.game_id):'Allgemeiner Verlag',e.batch_id?nameOf('batches',e.batch_id):'',(e.amount_cents/100).toFixed(2),((expenseBalance(e.id)?.paid_cents||0)/100).toFixed(2),((expenseBalance(e.id)?.open_cents??e.amount_cents)/100).toFixed(2)])];
+  else if(kind==='expenses')rows=[['Datum','Beschreibung','Kategorien','Spiel','Charge','Betrag CHF','Bezahlt CHF','Offen CHF'],...expenseRows().map(e=>[e.incurred_on,e.description,categoryNames(e),e.game_id?nameOf('games',e.game_id):'Allgemeiner Verlag',e.batch_id?nameOf('batches',e.batch_id):'',(e.amount_cents/100).toFixed(2),((expenseBalance(e.id)?.paid_cents||0)/100).toFixed(2),((expenseBalance(e.id)?.open_cents??e.amount_cents)/100).toFixed(2)])];
   else rows=[['Spiel','Charge','Lagerort','Stückzahl'],...(state.summary.stock||[]).map(s=>[nameOf('games',s.game_id),nameOf('batches',s.batch_id),nameOf('locations',s.location_id),s.quantity])];
   downloadBlob(new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),`Spielhafen-${kind}-${today()}.csv`);
 }

@@ -110,8 +110,13 @@ async function create(db,kind,p) {
       ensure(data.paid_on>=sale.sold_on && data.paid_on<=today(),'Das Zahlungsdatum muss zwischen Verkauf und heute liegen.'); break;
     }
     case 'expense': {
-      const category=await row(db,'categories',p.category_id);
-      data={game_id:uuid(p.game_id,true),batch_id:uuid(p.batch_id,true),category_id:category.id,contact_id:uuid(p.contact_id,true),amount_cents:number(p.amount_cents,'Betrag',1),incurred_on:date(p.incurred_on),description:text(p.description,'Beschreibung')};
+      const rawIds=p.category_ids===undefined?[p.category_id]:p.category_ids;
+      ensure(Array.isArray(rawIds)&&rawIds.length>0&&rawIds.length<=30,'Bitte mindestens eine Kostenkategorie auswählen.');
+      const categoryIds=[...new Set(rawIds.map(id=>uuid(id)))];
+      const categories=[];for(const id of categoryIds)categories.push(await row(db,'categories',id));
+      const category=categories[0];
+      ensure(categories.every(c=>c.capitalized===category.capitalized),'Stückkosten (Produktion, Transport, Zoll) und laufende Kosten bitte als getrennte Teilbeträge erfassen.');
+      data={game_id:uuid(p.game_id,true),batch_id:uuid(p.batch_id,true),category_id:category.id,category_ids:categoryIds,contact_id:uuid(p.contact_id,true),amount_cents:number(p.amount_cents,'Betrag',1),incurred_on:date(p.incurred_on),description:text(p.description,'Beschreibung')};
       if(p.id)data.id=uuid(p.id);
       ensure(data.incurred_on<=today(),'Eine erfasste Ausgabe kann nicht in der Zukunft liegen.');
       if(data.game_id) await row(db,'games',data.game_id);
@@ -145,7 +150,7 @@ async function update(db,kind,id,p) {
   if(kind==='account' && p.type!==undefined){ensure(p.type===before.type,'Ein bestehender Kontotyp kann nicht geändert werden. Bitte ein neues Konto anlegen.');}
   if(kind==='category' && p.capitalized!==undefined) {
     ensure(typeof p.capitalized==='boolean','Ungültige Kategorie.');
-    const used=await db.query(`select 1 from ${SCHEMA}.expenses where category_id=$1 limit 1`,[id]);
+    const used=await db.query(`select 1 from ${SCHEMA}.expenses where category_id=$1 or $1=any(category_ids) limit 1`,[id]);
     ensure(!used.rowCount || p.capitalized===before.capitalized,'Die Kostenart einer verwendeten Kategorie kann nicht geändert werden.');changes.capitalized=p.capitalized;
   }
   const keys=Object.keys(changes);ensure(keys.length,'Keine Änderung angegeben.');

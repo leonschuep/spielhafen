@@ -208,6 +208,20 @@ async function main() {
     checked(allFactors.totp.filter(f=>f.status==='verified').length===2,'Beide Authenticator müssen bestätigt bleiben.');
     token=sdkData(await userClient.auth.getSession(),'Sitzung nach zweitem Handy').session.access_token;
 
+    s=await create('category',{name:'Shipping E2E',capitalized:true});
+    const shippingId=findNamed(s.categories,'Shipping E2E');
+    s=await create('category',{name:'Zoll E2E',capitalized:true});
+    const customsId=findNamed(s.categories,'Zoll E2E');
+    const costsBefore=s.summary.totals.expenses_cents;
+    s=await create('expense',{game_id:ids.game,batch_id:ids.batch,category_ids:[ids.production,shippingId,customsId,shippingId],amount_cents:12300,incurred_on:day,description:'Kombinierte Rechnung E2E'});
+    const multi=s.expenses.find(e=>e.description==='Kombinierte Rechnung E2E');
+    checked(multi.category_ids.length===3,'Drei Kategorien müssen gespeichert und doppelte Auswahl entfernt werden.');
+    checked(s.summary.totals.expenses_cents===costsBefore+12300,'Mehrere Kategorien dürfen den Betrag nur einmal zählen.');
+    const emptyCategories=await call('POST',{body:{action:'create',kind:'expense',request_id:randomUUID(),payload:{game_id:ids.game,batch_id:ids.batch,category_ids:[],amount_cents:100,incurred_on:day,description:'Ungültig'}}});
+    checked(emptyCategories.status===400,'Eine Ausgabe ohne Kategorie muss abgewiesen werden.');
+    const usedCategory=await call('POST',{body:{action:'update',kind:'category',id:shippingId,request_id:randomUUID(),payload:{capitalized:false}}});
+    checked(usedCategory.status===400,'Die Kostenart einer als weitere Kategorie verwendeten Zuordnung darf nicht geändert werden.');
+
     const invalidDate = await call('POST', { body: { action: 'create', kind: 'sale', request_id: randomUUID(), payload: { ...salePayload, quantity: 1, sold_on: '2026-02-30' } } });
     checked(invalidDate.status === 400, 'Ein unmögliches Datum muss als Eingabefehler abgewiesen werden.');
     const overdrawn = await call('POST', { body: { action: 'create', kind: 'movement', request_id: randomUUID(), payload: { game_id: ids.game, batch_id: ids.batch, from_location_id: ids.basel, kind: 'gift', quantity: 9999, moved_on: day } } });

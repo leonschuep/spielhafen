@@ -52,12 +52,12 @@ Ordnet Kosten so zu, dass die Kalkulation für euch nachvollziehbar bleibt. Eine
 
 1. Beschreibt die Ausgabe, beispielsweise «Produktion erste Speed-Up-Auflage».
 2. Tragt den Betrag in **CHF** und das Belegdatum ein. Bei einer USD-Rechnung rechnet ihr den Betrag vor dem Eintragen selbst in CHF um. Verwendet den tatsächlich belasteten beziehungsweise nachvollziehbar umgerechneten Betrag und bewahrt den Originalbeleg auf.
-3. Wählt Spiel, passende Charge und Kostenkategorie. Allgemeine Verlagskosten können ohne Spiel bleiben. Für Stückkosten ist eine Charge erforderlich.
+3. Wählt Spiel, passende Charge und eine oder mehrere Kostenkategorien. Allgemeine Verlagskosten können ohne Spiel bleiben. Für Stückkosten ist eine Charge erforderlich.
 4. Wählt bei «Bereits bezahlt durch» Leon, Florens, das Geschäftskonto oder eine weitere Person sowie das Zahlungsdatum. Mit dieser Auswahl wird die gesamte Ausgabe als bezahlt erfasst.
 5. Ist die Rechnung noch offen oder erst teilweise bezahlt, lasst «Bereits bezahlt durch» zunächst leer. Ergänzt danach unter «Ausgabe bezahlen» die tatsächlich geleisteten Zahlungen mit Betrag, Bezahler und Datum. Mehrere Teilzahlungen sind möglich.
 6. Wählt direkt im Kostenformular unter «Rechnung / Beleg (optional)» eure Rechnung aus. Sie wird beim Speichern privat mit der Ausgabe verknüpft. Später könnt ihr weitere Belege über die Details ergänzen.
 
-Wenn Produktion und Transport gemeinsam bezahlt wurden, könnt ihr den gesamten CHF-Betrag einmal mit der Kategorie «Produktion & Shipping» erfassen und derselben Charge zuordnen. Für eine getrennte Auswertung erfasst ihr die bekannten Teilbeträge als zwei Ausgaben in den jeweiligen Kategorien. Erfasst nicht zusätzlich nochmals den gesamten Rechnungsbetrag.
+Wenn Produktion und Transport gemeinsam bezahlt wurden, könnt ihr den gesamten CHF-Betrag einmal mit der Auswahl «Produktion» und «Shipping China» erfassen und derselben Charge zuordnen. Auch «Zoll / Einfuhr» könnt ihr gemeinsam markieren, wenn diese Kosten im Gesamtbetrag enthalten sind. Die Kategorien sind Zuordnungen; sie vervielfachen den Betrag nicht und teilen ihn nicht rechnerisch auf. Für eine getrennte Auswertung nach Teilbeträgen erfasst ihr separate Ausgaben. Erfasst nicht zusätzlich nochmals den gesamten Rechnungsbetrag.
 
 Hat beispielsweise Leons Mutter eine Depotgebühr bezahlt, legt sie zuerst unter «Konten & Verrechnung» als «Weitere Person» an und wählt sie dann als Bezahlerin. Ein Lieferant oder Rechnungsaussteller kann zusätzlich als Kontakt geführt werden.
 
