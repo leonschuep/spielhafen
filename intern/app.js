@@ -63,6 +63,18 @@ function forGame(row) { return !filters.game_id || row.game_id === filters.game_
 function saleRows() { return active(state.sales).filter(row=>forGame(row)&&inPeriod(row.sold_on)&&searchable(row,[nameOf('contacts',row.contact_id),nameOf('games',row.game_id)])); }
 function expenseRows() { return active(state.expenses).filter(row=>forGame(row)&&inPeriod(row.incurred_on)&&searchable(row,[nameOf('categories',row.category_id),nameOf('contacts',row.contact_id),nameOf('games',row.game_id)])); }
 function movementRows() { return active(state.movements).filter(row=>forGame(row)&&inPeriod(row.moved_on)&&searchable(row,[nameOf('contacts',row.contact_id),nameOf('games',row.game_id),movementNames[row.kind]])); }
+// Formularvorschläge verwenden den heutigen Gesamtbestand, unabhängig vom Listenfilter.
+function freeStock(batchId,locationId) {
+  const batch=active(state.batches).find(b=>b.id===batchId);
+  if(!batch)return 0;
+  let quantity=batch.location_id===locationId?Number(batch.quantity):0;
+  for(const sale of active(state.sales).filter(s=>s.batch_id===batchId&&s.location_id===locationId))quantity-=Number(sale.quantity);
+  for(const movement of active(state.movements).filter(m=>m.batch_id===batchId)) {
+    if(movement.from_location_id===locationId)quantity-=Number(movement.quantity);
+    if(movement.kind==='transfer'&&movement.to_location_id===locationId)quantity+=Number(movement.quantity);
+  }
+  return quantity;
+}
 function balanceTag(open, paid = 0) { return Number(open)<0 ? tag('Guthaben','amber') : Number(open)===0 ? tag('Bezahlt','green') : Number(paid)>0 ? tag('Teilbezahlt','amber') : tag('Offen','red'); }
 function paymentRows(collection, parentId, key) { return active(state[collection]).filter(row=>row[key]===parentId); }
 function displayEntity(kind,id) {
@@ -218,7 +230,7 @@ function renderExpenses() {
   ];
 }
 function renderContacts() {
-  return [actions([button('+ Kontakt anlegen',()=>showEntry('contact'))]),panel('Kontakte','Ein Name genügt. Der Händleranteil ist eine änderbare Eingabehilfe, kein verbindlicher Verkaufspreis.',[
+  return [actions([button('+ Kontakt anlegen',()=>showEntry('contact'))]),panel('Kontakte','Ein Name genügt. Der Verlagsanteil ist eine änderbare Eingabehilfe, kein verbindlicher Verkaufspreis.',[
     table([{label:'Name',key:'name'},{label:'Art',cell:c=>contactTypes[c.type]||c.type},{label:'Verlagsanteil',cell:c=>c.share_bps!==null&&c.share_bps!==undefined?`${Number(c.share_bps)/100} %`:'—'},{label:'Offen',numeric:true,cell:c=>money(active(state.sales).filter(s=>s.contact_id===c.id).reduce((sum,s)=>sum+Number(saleBalance(s.id)?.open_cents??s.total_cents),0))},{label:'',cell:c=>rowActions([button('Verlauf',()=>showContact(c.id),'text-button'),button('Bearbeiten',()=>showEntry('contact',c,c.id),'text-button')])}],state.contacts.filter(c=>searchable(c)))
   ])];
 }
@@ -258,7 +270,7 @@ function renderSettings() {
       el('div',{class:'export-list'},[button('Gesamte Daten als JSON',()=>exportJSON(),'button secondary'),button('Verkäufe als CSV',()=>exportCSV('sales'),'button secondary'),button('Ausgaben als CSV',()=>exportCSV('expenses'),'button secondary'),button('Bestand als CSV',()=>exportCSV('stock'),'button secondary')]),notice('Die Exporte unterstützen eure eigene Auswertung und die Zusammenarbeit mit einer Treuhandperson. Das kalkulierte Ergebnis ist eine interne Übersicht.')
     ]),
     panel('Änderungsverlauf','Gebuchte Vorgänge werden bei Korrekturen storniert und bleiben nachvollziehbar.',[
-      table([{label:'Zeitpunkt',cell:a=>a.created_at?new Intl.DateTimeFormat('de-CH',{dateStyle:'short',timeStyle:'short'}).format(new Date(a.created_at)):'—'},{label:'Aktion',cell:a=>a.action||a.kind||'Eintrag'},{label:'Bereich',cell:a=>a.entity_kind||a.entity_type||'—'},{label:'Notiz',cell:a=>el('span',{class:'cell-note'},a.reason||a.note||'—')}],state.audit.filter(a=>searchable(a)).slice(0,100),'Noch keine Änderungen vorhanden.')
+      table([{label:'Zeitpunkt',cell:a=>a.created_at?new Intl.DateTimeFormat('de-CH',{dateStyle:'short',timeStyle:'short'}).format(new Date(a.created_at)):'—'},{label:'Aktion',cell:a=>({create:'Erfasst',update:'Bearbeitet',void:'Storniert',deliver:'Übergeben',upload:'Beleg hochgeladen'}[a.action]||a.action||'Eintrag')},{label:'Bereich',cell:a=>({game:'Spiel',batch:'Charge',sale:'Verkauf',movement:'Abgabe',payment:'Kundenzahlung',expense:'Ausgabe',expense_payment:'Auslagenzahlung',transfer:'Verrechnung',contact:'Kontakt',account:'Konto',category:'Kategorie',location:'Lagerort',document:'Beleg'}[a.kind]||a.kind||'—')},{label:'Notiz',cell:a=>el('span',{class:'cell-note'},a.reason||a.note||'—')}],state.audit.filter(a=>searchable(a)).slice(0,100),'Noch keine Änderungen vorhanden.')
     ])
   ];
 }
@@ -272,7 +284,7 @@ function specs(kind, edit) {
   const paidDate=field('paid_on','Zahlungsdatum','date',{required:true,default:today()});
   const defs={
     game:{title:edit?'Spiel bearbeiten':'Spiel anlegen',fields:[field('name','Name des Spiels','text',{required:true,max:150}),field('retail_price_cents','Richtverkaufspreis in CHF','money',{required:true,default:'0.00'}),...(edit?[field('active','Spiel ist aktiv','checkbox',{default:true})]:[])]},
-    batch:{title:edit?'Charge bearbeiten':'Produktionscharge erfassen',fields:[field('game_id','Spiel','select',{collection:'games',required:true,locked:edit}),field('name','Name der Charge','text',{required:true,max:150,placeholder:'z. B. Erste Auflage'}),field('quantity','Produzierte Stückzahl','number',{required:true,locked:edit}),field('location_id','Erster Lagerort','select',{collection:'locations',required:true,locked:edit}),field('produced_on','Produktionsdatum','date'),field('costs_complete','Alle Kosten dieser Charge sind vollständig erfasst','checkbox',{help:'Erst aktivieren, wenn auch Transport, Zoll und weitere zugeordnete Kosten feststehen.'})]},
+    batch:{title:edit?'Charge bearbeiten':'Produktionscharge erfassen',fields:[field('game_id','Spiel','select',{collection:'games',required:true,locked:edit}),field('name','Name der Charge','text',{required:true,max:150,placeholder:'z. B. Erste Auflage'}),field('quantity','Produzierte Stückzahl','number',{required:true,locked:edit}),field('location_id','Erster Lagerort','select',{collection:'locations',required:true,locked:edit}),field('produced_on','Produktionsdatum','date',{required:true,default:today(),locked:edit}),field('costs_complete','Alle Kosten dieser Charge sind vollständig erfasst','checkbox',{help:'Erst aktivieren, wenn auch Transport, Zoll und weitere zugeordnete Kosten feststehen.'})]},
     contact:{title:edit?'Kontakt bearbeiten':'Kontakt anlegen',fields:[field('name','Name / Laden / Händler','text',{required:true,max:150}),field('type','Art','select',{options:Object.entries(contactTypes).map(([value,label])=>({value,label})),default:'person'}),field('share_bps','Verlagsanteil am Richtverkaufspreis in %','percent',{help:'Optionaler Preisvorschlag, zum Beispiel 58 für Orell Füssli. Der konkrete Stückpreis bleibt beim Verkauf änderbar.'})]},
     account:{title:edit?'Konto / Person bearbeiten':'Konto / Person anlegen',fields:[field('name','Name','text',{required:true,max:150}),field('type','Art','select',{options:Object.entries(accountTypes).map(([value,label])=>({value,label})),default:'person',locked:edit})]},
     category:{title:edit?'Kategorie bearbeiten':'Kostenkategorie anlegen',fields:[field('name','Name der Kategorie','text',{required:true,max:100}),field('capitalized','Zu den Stückkosten der Charge zählen','checkbox',{help:'Beispielsweise Produktion, China-Transport oder Einfuhr. Allgemeine Werbung und Software bleiben gewöhnliche Verlagskosten.'})]},
@@ -343,8 +355,8 @@ function showEntry(kind,initial={},editId=null) {
     }
     if(['sale','movement'].includes(kind)) {
       const location=inputs.location_id?.value||inputs.from_location_id?.value;const batch=inputs.batch_id?.value;
-      const qty=(state.summary.stock||[]).filter(s=>s.batch_id===batch&&s.location_id===location).reduce((sum,s)=>sum+Number(s.quantity),0);
-      available.textContent=batch&&location?`An diesem Lagerort verfügbar: ${count(qty)} Stück. Der Server prüft den Bestand beim Speichern nochmals.`:'Spiel, Charge und Lagerort auswählen, um den verfügbaren Bestand zu sehen.';
+      const qty=freeStock(batch,location);
+      available.textContent=batch&&location?`An diesem Lagerort verfügbar: ${count(qty)} Stück. Reservierungen sind berücksichtigt; beim Speichern wird nochmals geprüft.`:'Spiel, Charge und Lagerort auswählen, um den verfügbaren Bestand zu sehen.';
     }
     if(kind==='sale') {
       try{const price=parseMoney(inputs.unit_price_cents.value,'Stückpreis',true)||0;const qty=Number(inputs.quantity.value||0);total.textContent=`Verkaufsbetrag: ${money(price*qty)}`;}catch{total.textContent='Verkaufsbetrag wird nach Eingabe von Menge und Stückpreis angezeigt.';}
