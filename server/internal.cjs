@@ -112,6 +112,7 @@ async function create(db,kind,p) {
     case 'expense': {
       const category=await row(db,'categories',p.category_id);
       data={game_id:uuid(p.game_id,true),batch_id:uuid(p.batch_id,true),category_id:category.id,contact_id:uuid(p.contact_id,true),amount_cents:number(p.amount_cents,'Betrag',1),incurred_on:date(p.incurred_on),description:text(p.description,'Beschreibung')};
+      if(p.id)data.id=uuid(p.id);
       ensure(data.incurred_on<=today(),'Eine erfasste Ausgabe kann nicht in der Zukunft liegen.');
       if(data.game_id) await row(db,'games',data.game_id);
       if(data.batch_id) await checkBatch(db,data);

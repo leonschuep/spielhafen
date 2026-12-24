@@ -183,8 +183,13 @@ async function main() {
     checked(s.summary.stock.find(stock => stock.batch_id === ids.batch && stock.location_id === ids.basel).quantity === 300, 'Zielort muss 300 Exemplare erhalten.');
     checked(s.summary.stock.find(stock => stock.batch_id === ids.batch && stock.location_id === ids.depot).quantity === 590, 'Depotbestand muss 590 betragen.');
 
-    s = await create('expense', { game_id: ids.game, batch_id: ids.batch, category_id: ids.production, amount_cents: 400000, incurred_on: day, description: 'Fiktive Produktion E2E', account_id: ids.leon });
+    const expenseRequestId=randomUUID();const knownExpenseId=randomUUID();
+    const expensePayload={ id:knownExpenseId, game_id: ids.game, batch_id: ids.batch, category_id: ids.production, amount_cents: 400000, incurred_on: day, description: 'Fiktive Produktion E2E', account_id: ids.leon };
+    s=await create('expense',expensePayload,expenseRequestId);
+    s=await create('expense',expensePayload,expenseRequestId);
+    checked(s.expenses.filter(e=>e.id===knownExpenseId).length===1,'Wiederholung bei Rechnungs-Upload darf keine doppelte Ausgabe erzeugen.');
     const expenseId = s.expenses.find(expense => expense.description === 'Fiktive Produktion E2E').id;
+    checked(expenseId===knownExpenseId,'Beleg und Ausgabe müssen dieselbe festgelegte Zuordnung verwenden.');
     checked(s.summary.expense_balances.find(balance => balance.expense_id === expenseId).open_cents === 0, 'Von Leon bezahlte Ausgabe darf nicht als offen erscheinen.');
     s = await create('sale', { game_id: ids.game, batch_id: ids.batch, location_id: ids.basel, contact_id: ids.friend, quantity: 4, unit_price_cents: 2500, sold_on: day, delivered: true, first_payment_cents: 10000, account_id: ids.leon, invoice_number: 'E2E-PRIVAT' });
     s = await create('transfer', { from_account_id: ids.business, to_account_id: ids.leon, amount_cents: 100000, transferred_on: day, kind: 'settlement' });
