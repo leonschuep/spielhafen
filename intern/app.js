@@ -3,6 +3,7 @@
 import { requireSession, signOut, renderAuth, renderAdditionalAuthenticator } from './auth.js';
 
 import { saveEntryWithReceipt } from './save-entry.js';
+import { renderTaxSection } from './tax-view.js';
 
 const $ = selector => document.querySelector(selector);
 const lists = ['games','batches','locations','contacts','accounts','categories','sales','movements','payments','expenses','expense_payments','transfers','documents','audit'];
@@ -11,6 +12,7 @@ let currentView = 'overview';
 let requestNumber = 0;
 let busy = false;
 let toastTimer;
+let previewUrl=null,previewGeneration=0,previewCleanup=null;
 const filters = { game_id: '', from: '', to: '', search: '' };
 const money = cents => new Intl.NumberFormat('de-CH', { style: 'currency', currency: 'CHF' }).format(Number(cents || 0) / 100);
 const count = value => new Intl.NumberFormat('de-CH').format(Number(value || 0));
@@ -142,6 +144,7 @@ const views = [
   ['contacts','people','Kontakte'],
   ['accounts','exchange','Konten & Verrechnung'],
   ['documents','document','Belege'],
+  ['tax','tax','Steuererklärung'],
   ['settings','settings','Verwaltung']
 ];
 // Eigene SVG-Linienicons: auf Handy und Computer immer gleich dargestellt.
@@ -154,6 +157,7 @@ function navIcon(name) {
     cards:['M8 5 5 4a2 2 0 0 0-2 2L1.8 17a2 2 0 0 0 1.7 2.2l3 .4','M10 3h10a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z','m15 9 3 3-3 3-3-3Z'],
     box:['M3 8h18v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z','m3 8 3-5h12l3 5M12 3v18M3 13h18'],
     money:['M12 5c0 1.7-2.2 3-5 3S2 6.7 2 5s2.2-3 5-3 5 1.3 5 3Z','M2 5v5c0 1.7 2.2 3 5 3 1.1 0 2.1-.2 3-.5M2 10v5c0 1.7 2.2 3 5 3h2','M22 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z','M16 13v6M14 14h4'],
+    tax:['M5 2h14a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z','M7 6h10v4H7Z','M7 14h.01M12 14h.01M17 14h.01M7 18h.01M12 18h.01M17 18h.01'],
     receive:['M12 2v12m-4-4 4 4 4-4','M3 13v7a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-7','M3 16h5l2 3h4l2-3h5'],
     people:['M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z','M2 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2','M18 4a3.5 3.5 0 0 1 0 7M21 21v-2a6 6 0 0 0-3-5'],
     exchange:['M3 7h18l-4-4','M21 17H3l4 4','M21 7l-4 4M3 17l4-4'],
@@ -172,10 +176,12 @@ function renderView() {
   if(!state)return;
   const view=views.find(v=>v[0]===currentView)||views[0];
   $('#view-title').textContent=view[2];
+  $('#filters').hidden=currentView==='tax';
   document.title=`${view[2]} | Spielhafen Intern`;
   document.querySelectorAll('.nav-item').forEach(b=>b.setAttribute('aria-current',b.dataset.view===currentView?'page':'false'));
-  const output={overview:renderOverview,games:renderGames,sales:renderSales,expenses:renderExpenses,contacts:renderContacts,accounts:renderAccounts,documents:renderDocuments,settings:renderSettings}[currentView]();
+  const output={overview:renderOverview,games:renderGames,sales:renderSales,expenses:renderExpenses,contacts:renderContacts,accounts:renderAccounts,documents:renderDocuments,tax:()=>el('div',{id:'tax-section'}),settings:renderSettings}[currentView]();
   $('#view-content').replaceChildren(...(Array.isArray(output)?output:[output]));
+  if(currentView==='tax')void renderTaxSection($('#tax-section'),{el,button,panel,table,money,count,dateText,api,downloadBlob,previewDocument,fetchDocument,showExpense,showSale,state});
   if(currentView==='settings')void renderAdditionalAuthenticator($('#authenticator-settings'));
 }
 function actionButton(label,iconName,onClick) {
@@ -316,7 +322,7 @@ function renderAccounts() {
 }
 function renderDocuments() {
   return [actions([button('+ Beleg hochladen',()=>showUpload())]),panel('Private Belege','PDF, JPG, PNG oder WebP · maximal 3 MB pro Datei. Belege können mit einer Ausgabe, einem Verkauf oder einer Charge verknüpft werden.',[
-    table([{label:'Datei',cell:d=>el('span',{},[d.name,el('small',{class:'cell-note'},`${(Number(d.size||0)/1024).toFixed(0)} KB · ${d.mime||''}`)])},{label:'Zugeordnet zu',cell:d=>displayEntity(d.entity_kind,d.entity_id)},{label:'Hochgeladen',cell:d=>dateText(d.created_at)},{label:'',cell:d=>button('Herunterladen',()=>downloadDocument(d),'text-button')}],state.documents.filter(d=>searchable(d,[displayEntity(d.entity_kind,d.entity_id)])))
+    table([{label:'Datei',cell:d=>el('span',{},[d.name,el('small',{class:'cell-note'},`${(Number(d.size||0)/1024).toFixed(0)} KB · ${d.mime||''}`)])},{label:'Zugeordnet zu',cell:d=>displayEntity(d.entity_kind,d.entity_id)},{label:'Hochgeladen',cell:d=>dateText(d.created_at)},{label:'',cell:d=>rowActions([button('Vorschau',()=>previewDocument(d),'text-button'),button('Herunterladen',()=>downloadDocument(d),'text-button')])}],state.documents.filter(d=>searchable(d,[displayEntity(d.entity_kind,d.entity_id)])))
   ])];
 }
 function renderSettings() {
@@ -364,11 +370,12 @@ function specs(kind, edit) {
   return defs[kind];
 }
 function openDialog(title,content,eyebrow='NEUER EINTRAG') {
+  clearPreview();
   $('#dialog-title').textContent=title;document.querySelector('.dialog-head .eyebrow').textContent=eyebrow;
   $('#dialog-content').replaceChildren(content);
   if(!$('#entry-dialog').open)$('#entry-dialog').showModal();
 }
-function closeDialog() {if(!busy)$('#entry-dialog').close();}
+function closeDialog() {if(!busy){clearPreview();$('#entry-dialog').close();}}
 function parseMoney(value, label, optional=false) {
   const input=String(value??'').trim().replace(',','.');
   if(!input&&optional)return null;
@@ -505,7 +512,7 @@ function linkedDocuments(kind,id) {
   const docs=state.documents.filter(d=>d.entity_kind===kind&&d.entity_id===id);
   return el('section',{},[
     el('h3',{class:'detail-heading'},'Belege'),
-    ...(docs.length?docs.map(d=>el('div',{class:'document-item'},[el('span',{},d.name),button('Herunterladen',()=>downloadDocument(d),'text-button')])):[el('p',{class:'muted'},'Noch kein Beleg zugeordnet.')]),
+    ...(docs.length?docs.map(d=>el('div',{class:'document-item'},[el('span',{},d.name),rowActions([button('Vorschau',()=>previewDocument(d),'text-button'),button('Herunterladen',()=>downloadDocument(d),'text-button')])])):[el('p',{class:'muted'},'Noch kein Beleg zugeordnet.')]),
     button('+ Beleg hinzufügen',()=>showUpload(kind,id),'text-button')
   ]);
 }
@@ -639,14 +646,44 @@ function showUpload(defaultKind='expense',defaultId='') {
   });
   openDialog('Beleg hochladen',form,'PRIVATE DOKUMENTE');
 }
-async function downloadDocument(doc) {
-  try{
-    status('Beleg wird geladen …');const session=await requireSession();
-    const response=await fetch(`/api/intern?action=document&id=${encodeURIComponent(doc.id)}`,{headers:{Authorization:`Bearer ${session.access_token}`},cache:'no-store'});
-    if(!response.ok)throw new Error('Der Beleg konnte nicht geladen werden. Bitte erneut anmelden und nochmals versuchen.');
-    const blob=await response.blob();downloadBlob(blob,doc.name);status();
-  }catch(error){status(error.message,true);}
+async function fetchDocument(doc) {
+  const session=await requireSession();
+  const response=await fetch(`/api/intern?action=document&id=${encodeURIComponent(doc.id)}`,{headers:{Authorization:`Bearer ${session.access_token}`},cache:'no-store'});
+  if(!response.ok)throw new Error('Der Beleg konnte nicht geladen werden. Bitte erneut anmelden und nochmals versuchen.');
+  return response.blob();
 }
+function clearPreview() {
+  previewGeneration++;
+  previewCleanup?.();previewCleanup=null;
+  if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}
+  $('#entry-dialog').classList.remove('preview-dialog');
+}
+async function previewDocument(doc) {
+  const pane=el('div',{class:'document-preview',role:'status'},'Vorschau wird geladen …');
+  const content=el('div',{class:'dialog-detail'},[pane,button('Herunterladen',()=>downloadDocument(doc),'button secondary small')]);
+  openDialog(doc.name,content,'BELEGVORSCHAU');$('#entry-dialog').classList.add('preview-dialog');
+  const own=previewGeneration;
+  try{
+    const blob=await fetchDocument(doc);
+    if(own!==previewGeneration||!$('#entry-dialog').open||!state)return;
+    if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(doc.mime))throw new Error('Für diesen Dateityp gibt es keine Vorschau.');
+    pane.removeAttribute('role');
+    if(doc.mime==='application/pdf'){
+      const {renderPdfPreview}=await import('/intern/pdf-preview.bundle.js');
+      const data=new Uint8Array(await blob.arrayBuffer());
+      if(own!==previewGeneration||!$('#entry-dialog').open||!state)return;
+      previewCleanup=renderPdfPreview(pane,data,()=>own===previewGeneration&&!!state);
+    }else{
+      previewUrl=URL.createObjectURL(new Blob([blob],{type:doc.mime}));
+      pane.replaceChildren(el('img',{src:previewUrl,alt:doc.name,class:'preview-image'}));
+    }
+  }catch(e){if(own===previewGeneration)pane.textContent=e.message;}
+}
+async function downloadDocument(doc) {
+  try{status('Beleg wird geladen …');downloadBlob(await fetchDocument(doc),doc.name);status();}
+  catch(error){status(error.message,true);}
+}
+
 function downloadBlob(blob,name) {
   const url=URL.createObjectURL(blob);const link=el('a',{href:url,download:name});document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
@@ -670,6 +707,7 @@ function exportCSV(kind) {
 
 function closeMenu() {$('#sidebar').classList.remove('open');$('#sidebar-shade').hidden=true;$('#menu-button').setAttribute('aria-expanded','false');}
 function hidePrivateApp() {
+  clearPreview();
   ++requestNumber;state=null;busy=false;
   $('#app').hidden=true;$('#login').hidden=false;$('#view-content').replaceChildren();
   if($('#entry-dialog').open)$('#entry-dialog').close();$('#dialog-content').replaceChildren();
@@ -685,7 +723,8 @@ $('#section-nav').replaceChildren(...views.map(([id,iconName,label])=>{const b=b
 $('#menu-button').addEventListener('click',()=>{const open=!$('#sidebar').classList.contains('open');$('#sidebar').classList.toggle('open',open);$('#sidebar-shade').hidden=!open;$('#menu-button').setAttribute('aria-expanded',String(open));});
 $('#sidebar-shade').addEventListener('click',closeMenu);
 $('#dialog-close').addEventListener('click',closeDialog);
-$('#entry-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+$('#entry-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefault();else clearPreview();});
+$('#entry-dialog').addEventListener('close',()=>{if(!$('#entry-dialog').open)clearPreview();});
 
 $('#logout-button').addEventListener('click',async()=>{try{await signOut();}catch(e){status(e.message,true);}});
 $('#game-filter').addEventListener('change',event=>{filters.game_id=event.target.value;loadState();});

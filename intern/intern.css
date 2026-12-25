@@ -253,3 +253,10 @@ td,th{padding-inline:8px}
 @keyframes show-settlement{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:translateX(0)}}
 
 .settlement-status svg{width:19px;height:19px;flex-shrink:0}
+
+#entry-dialog.preview-dialog{max-width:1100px;width:calc(100% - 30px)}
+.preview-pdf-canvas{display:block;width:100%;height:auto;border:1px solid var(--line);background:white;border-radius:6px}
+.pdf-controls{display:flex;justify-content:center;align-items:center;gap:15px;margin-bottom:15px;font-size:12px}
+.preview-image{display:block;max-width:100%;max-height:70vh;object-fit:contain;margin:auto}
+.document-preview{margin-bottom:18px}.tax-checklist{font-size:12px;padding-left:20px}.tax-checklist li{margin-bottom:9px}
+.tax-report>h2{margin:10px 0}.tax-report .notice{margin:14px 0 20px}

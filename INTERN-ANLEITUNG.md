@@ -155,3 +155,30 @@ Diese Übersicht hilft euch bei der internen Organisation und Vorbereitung von U
 Bei Personen ausser Leon und Florens zeigt das rote Kreuz einen noch offenen Auslagensaldo. Klickt darauf oder wischt es seitlich, wählt Leon oder Florens und erfasst Betrag und tatsächliches Rückzahlungsdatum. Erst wenn der Saldo ausgeglichen ist, erscheint der grüne Haken. Teilzahlungen bleiben rot; neue Auslagen machen den Saldo erneut offen. Das Geschäftskonto ist separat. Diese Funktion dokumentiert eine bereits erfolgte Rückzahlung und führt keine Banküberweisung aus.
 
 Unter «Ausgaben» führen «Bearbeiten» und bei offenen Beträgen «Bezahlen» direkt zum richtigen Formular. Bestehende Belege bleiben beim Bearbeiten erhalten. Das Suchfeld ist vorläufig entfernt; Spiel- und Datumsfilter bleiben verfügbar.
+
+## Steuererklärung und Jahresunterlagen
+
+Unter «Steuererklärung» wählt ihr ein Kalenderjahr. Der Bereich berücksichtigt den ganzen Verlag unabhängig von den normalen Spiel-/Datumsfiltern. Ein laufendes Jahr reicht nur bis heute und ist entsprechend gekennzeichnet.
+
+Enthalten sind Verkäufe/Rechnungsbeträge, erfasste Ausgaben, tatsächliche Zahlungen, Lagerbestand, offene Forderungen und Rechnungen sowie private Vorleistungen, Einlagen, Entnahmen und Rückzahlungen. Rechnungen und Zahlungen sind zwei Perspektiven: die Beträge nicht zusammenzählen. Eine Zahlung für eine Vorjahresrechnung erscheint im Zahlungsjahr, ohne nochmals als neuer Verkauf zu gelten.
+
+Das kalkulierte Jahresergebnis ergibt sich aus Umsatz minus Ausgaben plus kalkuliertem Lagerwert am Stichtag minus kalkuliertem Lagerwert zu Jahresbeginn. Es ist eine Vorbereitung mit den erfassten Daten, kein bestätigter steuerbarer Gewinn. Fehlende Kosten, Lagerbewertung, Eigenbedarf, andere Vermögenswerte, Schulden und steuerliche Abgrenzungen müsst ihr prüfen.
+
+Nach euren Angaben vom 25.12.2026 nutzt die Vorbereitung das Profil «zwei Personen ohne GmbH, nicht mehrwertsteuerpflichtig» und die vereinbarte Ergebnisaufteilung Leon 50 %, Florens 50 %. Diese Vereinbarung teilt nicht automatisch private Vorleistungen oder sämtliche Vermögenswerte auf. Bei Änderung von Rechtsform, MWST-Status oder Gewinnvereinbarung muss dieses Vorbereitungsprofil angepasst werden; es steht zentral in `server/tax-report.cjs`.
+
+«Jahresdaten als ZIP» enthält CSV-Tabellen, JSON und eine druckbare HTML-Jahresübersicht. «Jahrespaket mit Belegen» lädt zusätzlich die zugehörigen privaten Belegdateien herunter. Das ZIP ist eure Arbeitsablage/Weitergabe an eine Treuhandperson, kein automatisches Importformat für BalTax. Das HTML könnt ihr im Browser öffnen und über «Drucken» als PDF speichern. Bei mehr als 100 MB Belegen sind Jahresdaten und Belege separat zu sichern.
+
+Prüft besonders die angezeigten Ausgaben ohne hinterlegten Beleg sowie Händlerverkäufe ohne Rechnungsbeleg. Ergänzt Kontoauszüge mit den tatsächlichen Jahresendständen, Bargeldbestand, Originalbelege und CHF-Zahlungsnachweise zu USD-Rechnungen, Zollunterlagen und gegebenenfalls AHV-Unterlagen. Das System kennt keinen bestätigten Bankanfangssaldo und erstellt keine vollständige unterschriftsfertige Bilanz.
+
+Geschäftsbelege sind nach den offiziellen Informationen grundsätzlich zehn Jahre aufzubewahren. Sichert Originalbelege und Exporte zusätzlich unabhängig von diesem System. Die vorhandene Ablage und der Änderungsverlauf sind kein automatischer Nachweis einer vollständig rechtskonformen Langzeitarchivierung.
+
+Offizielle Grundlagen (für konkrete Jahresformulare und persönliche Einordnung die aktuellen Angaben prüfen):
+
+- [Basel-Stadt: persönliche Steuererklärung](https://www.bs.ch/ls/node/13683)
+- [Basel-Stadt: Steuergesetz, Beilagen zu selbstständiger Erwerbstätigkeit](https://www.gesetzessammlung.bs.ch/app/de/texts_of_law/640.100)
+- [KMU-Portal: elektronische Aufbewahrung](https://www.kmu.admin.ch/de/elektronische-aufbewahrung-der-geschaeftsbuecher)
+- [KMU-Portal: einfache Gesellschaft](https://www.kmu.admin.ch/de/einfache-gesellschaft-gruendung-auf-zeit)
+
+### Vorschau von Belegen
+
+Unter «Belege», bei einzelnen Ausgaben/Verkäufen/Chargen und in den Jahresunterlagen öffnet «Vorschau» Bilder oder PDFs direkt im internen Bereich. Es werden keine öffentlichen Dateilinks erzeugt. Die Vorschau wird beim Schliessen oder Abmelden entfernt. PDFs werden mit der lokal bereitgestellten PDF.js-Bibliothek im Browser angezeigt, ohne externen Vorschau-Dienst. Mehrseitige PDFs könnt ihr durchblättern. «Herunterladen» bleibt immer verfügbar; passwortgeschützte oder nicht darstellbare Belege öffnet ihr damit im PDF-Programm.

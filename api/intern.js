@@ -1,5 +1,6 @@
 const service=require('../server/internal.cjs');
 const {getPool}=require('../server/database.cjs');
+const {taxReport}=require('../server/tax-report.cjs');
 module.exports = async function handler(req,res) {
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('X-Content-Type-Options','nosniff');
@@ -13,6 +14,11 @@ module.exports = async function handler(req,res) {
         res.setHeader('Content-Type',doc.mime);
         res.setHeader('Content-Disposition',`attachment; filename*=UTF-8''${encodeURIComponent(doc.name)}`);
         return res.status(200).send(bytes);
+      }
+      if(req.query.action==='tax') {
+        const year=Number(req.query.year);const current=Number(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Zurich'}).format(new Date()).slice(0,4));
+        service.ensure(Number.isInteger(year)&&year>=2000&&year<=current,'Bitte ein gültiges Berichtsjahr auswählen.');
+        return res.status(200).json(taxReport(await service.state(getPool()),year));
       }
       service.ensure(req.query.action==='state','Unbekannte Abfrage.');
       const filter={game_id:req.query.game_id?service.uuid(req.query.game_id):null,from:service.date(req.query.from,true),to:service.date(req.query.to,true)};

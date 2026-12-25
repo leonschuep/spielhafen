@@ -241,7 +241,7 @@ async function main() {
     if (bucket.error) console.log('Belegtest ausgelassen: privater Belegspeicher ist noch nicht eingerichtet.');
     else {
       checked(bucket.data.public === false, 'Belegspeicher muss privat sein.');
-      const pdf = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n');
+      const pdf = require('./ui-isolated.cjs').samplePdf();
       const uploaded = await call('POST', { body: { action: 'upload', entity_kind: 'expense', entity_id: expenseId, name: 'e2e-beleg.pdf', mime: 'application/pdf', base64: pdf.toString('base64') } });
       assert.equal(uploaded.status, 200, `Beleg-Upload: ${uploaded.json?.error || 'unerwartete Antwort'}`);
       const doc = uploaded.json.documents.find(document => document.entity_id === expenseId && document.name === 'e2e-beleg.pdf');
@@ -290,7 +290,14 @@ async function main() {
     checked(s.summary.totals.cash_surplus_cents===beforeRefund,'Auslagenrückzahlungen sind keine zweiten Betriebsausgaben.');
     checked(s.transfers.some(t=>t.to_account_id===nadja&&t.from_account_id===ids.leon)&&s.transfers.some(t=>t.to_account_id===nadja&&t.from_account_id===ids.florens),'Beide Bezahler müssen nachvollziehbar gespeichert bleiben.');
 
+    const annual=await call('GET',{query:{action:'tax',year:Number(day.slice(0,4))}});
+    checked(annual.status===200&&annual.json.year===Number(day.slice(0,4)),'Jahresbericht muss mit bestätigter Anmeldung erreichbar sein.');
+    checked((await call('GET',{bearer:null,query:{action:'tax',year:Number(day.slice(0,4))}})).status===401,'Jahresbericht ohne Anmeldung bleibt gesperrt.');
+    checked((await call('GET',{query:{action:'tax',year:'ungueltig'}})).status===400,'Ungültiges Berichtsjahr muss abgewiesen werden.');
+    checked(annual.json.profit_shares.reduce((n,p)=>n+p.estimated_result_cents,0)===annual.json.estimated_annual_result_cents,'Persönliche Vorbereitungsanteile müssen zum Jahresergebnis passen.');
+
     console.log(`Echte Integration erfolgreich: ${checks} Prüfungen, ausschliesslich isolierte Testdaten.`);
+    if(process.env.RUN_INTERN_UI_E2E==='1')await require('./ui-isolated.cjs').serveTestUI({handler,email,password,secret:factor.totp.secret});
   } finally {
     progress('Temporäre Testdaten werden entfernt.');
     const cleanupErrors = [];
