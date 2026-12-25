@@ -147,6 +147,9 @@ const views = [
 // Eigene SVG-Linienicons: auf Handy und Computer immer gleich dargestellt.
 function navIcon(name) {
   const paths={
+    check:['m5 12 4 4L19 6'],
+    close:['m6 6 12 12M6 18 18 6'],
+    alert:['M12 4v10M12 19h.01'],
     overview:['M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z','M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z','M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z','M15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z'],
     cards:['M8 5 5 4a2 2 0 0 0-2 2L1.8 17a2 2 0 0 0 1.7 2.2l3 .4','M10 3h10a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z','m15 9 3 3-3 3-3-3Z'],
     box:['M3 8h18v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z','m3 8 3-5h12l3 5M12 3v18M3 13h18'],
@@ -246,21 +249,60 @@ function renderExpenses() {
   const rows=expenseRows().sort((a,b)=>String(b.incurred_on).localeCompare(a.incurred_on));
   return [actions([button('+ Kosten erfassen',()=>showEntry('expense')),button('+ Ausgabe bezahlen',()=>showEntry('expense_payment'),'button secondary')]),
     panel('Ausgaben','Produktion, Transport, Zoll und Depotkosten können einer Charge zugeordnet werden. Allgemeine Kosten bleiben beim Verlag.',[
-      table([{label:'Datum',cell:e=>dateText(e.incurred_on)},{label:'Beschreibung',cell:e=>el('span',{},[e.description,el('small',{class:'cell-note'},categoryNames(e))])},{label:'Spiel',cell:e=>e.game_id?nameOf('games',e.game_id):'Allgemeiner Verlag'},{label:'Betrag',numeric:true,cell:e=>money(e.amount_cents)},{label:'Offen',numeric:true,cell:e=>money(expenseBalance(e.id)?.open_cents??e.amount_cents)},{label:'Status',cell:e=>balanceTag(expenseBalance(e.id)?.open_cents??e.amount_cents,expenseBalance(e.id)?.paid_cents)},{label:'',cell:e=>button('Öffnen',()=>showExpense(e.id),'text-button')}],rows,'Die ungefähren bisherigen Produktionskosten wurden nicht vorgebucht. Erfasst hier die tatsächlichen CHF-Beträge.')
+      table([{label:'Datum',cell:e=>dateText(e.incurred_on)},{label:'Beschreibung',cell:e=>el('span',{},[e.description,el('small',{class:'cell-note'},categoryNames(e))])},{label:'Spiel',cell:e=>e.game_id?nameOf('games',e.game_id):'Allgemeiner Verlag'},{label:'Betrag',numeric:true,cell:e=>money(e.amount_cents)},{label:'Offen',numeric:true,cell:e=>money(expenseBalance(e.id)?.open_cents??e.amount_cents)},{label:'Status',cell:e=>balanceTag(expenseBalance(e.id)?.open_cents??e.amount_cents,expenseBalance(e.id)?.paid_cents)},{label:'',cell:e=>rowActions([button('Öffnen',()=>showExpense(e.id),'text-button'),button('Bearbeiten',()=>showEntry('expense',e,e.id),'text-button'),(expenseBalance(e.id)?.open_cents??e.amount_cents)>0?button('Bezahlen',()=>payExpense(e.id),'button small'):null])}],rows,'Die ungefähren bisherigen Produktionskosten wurden nicht vorgebucht. Erfasst hier die tatsächlichen CHF-Beträge.')
     ])
   ];
 }
+function orderedContacts(rows) {
+  const rank=c=>/orell/i.test(c.name)?0:/bider/i.test(c.name)?1:c.type==='retailer'?2:3;
+  return [...rows].sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name,'de-CH'));
+}
 function renderContacts() {
-  return [actions([button('+ Kontakt anlegen',()=>showEntry('contact'))]),panel('Kontakte','Ein Name genügt. Der Verlagsanteil ist eine änderbare Eingabehilfe, kein verbindlicher Verkaufspreis.',[
-    table([{label:'Name',key:'name'},{label:'Art',cell:c=>contactTypes[c.type]||c.type},{label:'Verlagsanteil',cell:c=>c.share_bps!==null&&c.share_bps!==undefined?`${Number(c.share_bps)/100} %`:'—'},{label:'Offen',numeric:true,cell:c=>money(active(state.sales).filter(s=>s.contact_id===c.id).reduce((sum,s)=>sum+Number(saleBalance(s.id)?.open_cents??s.total_cents),0))},{label:'',cell:c=>rowActions([button('Verlauf',()=>showContact(c.id),'text-button'),button('Bearbeiten',()=>showEntry('contact',c,c.id),'text-button')])}],state.contacts.filter(c=>searchable(c)))
+  return [actions([button('+ Kontakt anlegen',()=>showEntry('contact'))]),panel('Kontakte','',[
+    table([{label:'Name',key:'name'},{label:'Art',cell:c=>contactTypes[c.type]||c.type},{label:'Händler-Einkaufspreis',cell:c=>c.share_bps!==null&&c.share_bps!==undefined?`${Number(c.share_bps)/100} % des Verkaufspreises`:'—'},{label:'Offen',numeric:true,cell:c=>money(active(state.sales).filter(s=>s.contact_id===c.id).reduce((sum,s)=>sum+Number(saleBalance(s.id)?.open_cents??s.total_cents),0))},{label:'',cell:c=>rowActions([button('Verlauf',()=>showContact(c.id),'text-button'),button('Bearbeiten',()=>showEntry('contact',c,c.id),'text-button')])}],orderedContacts(state.contacts.filter(c=>searchable(c))))
   ])];
 }
+const isFounder = a => a.type==='person' && /^(leon|florens)(\s|$)/i.test(a.name);
+function settlementControl(account,balance) {
+  if(account.type==='business'||isFounder(account))return null;
+  const control=el('div',{class:'settlement-control'});
+  const done=balance===0;const owed=balance>0;
+  const toggle=button('',null,`settlement-status ${done?'settled':owed?'unsettled':'credit'}`);
+  toggle.append(navIcon(done?'check':owed?'close':'alert'));
+  toggle.setAttribute('aria-label',done?`${account.name}: beglichen`:owed?`Auslagen an ${account.name} zurückzahlen`:`${account.name} hält Geld für den Verlag`);
+  if(!owed){toggle.disabled=true;control.append(toggle);return control;}
+  const choices=el('div',{class:'settlement-choices',hidden:true},state.accounts.filter(isFounder).map(payer=>button(payer.name,()=>showSettlement(account,payer,balance),'button small')));
+  function open(){choices.hidden=!choices.hidden;toggle.setAttribute('aria-expanded',String(!choices.hidden));}
+  let startX=0,swiped=false;
+  toggle.addEventListener('pointerdown',event=>{startX=event.clientX;swiped=false;toggle.setPointerCapture(event.pointerId);});
+  toggle.addEventListener('pointerup',event=>{if(Math.abs(event.clientX-startX)>25){swiped=true;open();}});
+  toggle.addEventListener('click',()=>{if(swiped){swiped=false;return;}open();});
+  toggle.setAttribute('aria-expanded','false');control.append(toggle,choices);return control;
+}
+function showSettlement(account,payer,balance) {
+  const form=el('form',{class:'entry-form'});const error=el('p',{class:'form-error',role:'alert'});
+  const amount=el('input',{id:'settlement-amount',type:'text',inputmode:'decimal',value:amountInput(balance),required:true});
+  const date=el('input',{id:'settlement-date',type:'date',value:today(),required:true});
+  const save=button('Rückzahlung erfassen');save.type='submit';
+  form.append(el('p',{},`${payer.name} hat ${account.name} die Auslagen zurückgezahlt.`),el('div',{class:'form-fields'},[el('label',{},['Betrag in CHF',amount]),el('label',{},['Zurückgezahlt am',date])]),error,el('div',{class:'form-actions'},[button('Abbrechen',closeDialog,'button secondary'),save]));
+  const requestId=crypto.randomUUID();
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();if(save.disabled)return;save.disabled=true;error.textContent='';
+    try{await mutate({action:'settle',id:account.id,request_id:requestId,payload:{from_account_id:payer.id,expected_balance_cents:balance,amount_cents:parseMoney(amount.value,'Betrag'),transferred_on:date.value}});$('#entry-dialog').close();toast('Rückzahlung erfasst.');}
+    catch(e){error.textContent=e.message;save.disabled=false;}
+  });
+  openDialog('Auslagen zurückzahlen',form,'RÜCKZAHLUNG ERFASSEN');
+}
+function lastRepaidBy(accountId) {
+  const rows=active(state.transfers).filter(t=>t.kind==='settlement'&&t.to_account_id===accountId).sort((a,b)=>String(b.transferred_on).localeCompare(a.transferred_on)||String(b.created_at).localeCompare(a.created_at));
+  return rows.length?'Zuletzt beglichen durch '+nameOf('accounts',rows[0].from_account_id):'';
+}
 function renderAccounts() {
-  const balances=state.summary.account_balances||[];
+  const balances=state.summary.current_account_balances||state.summary.account_balances||[];
   const cards=state.accounts.filter(a=>searchable(a)).map(a=>{
     const b=balances.find(b=>b.account_id===a.id)||{};const balance=Number(b.balance_cents||0);
     const label=a.type==='business'?'Geschäftskonto · erfasste Bewegungen':balance>0?'Der Verlag schuldet dieser Person Geld.':balance<0?'Diese Person hält noch Geld für den Verlag.':'Aktuell ausgeglichen.';
-    return el('article',{class:'account-card'},[el('h3',{},a.name),el('p',{class:'muted'},accountTypes[a.type]||a.type),el('p',{class:'balance'},a.type==='business'?'—':money(Math.abs(balance))),el('p',{class:'explanation'},label),el('div',{class:'balance-list'},[
+    return el('article',{class:'account-card'},[settlementControl(a,balance),el('h3',{},a.name),el('p',{class:'muted'},accountTypes[a.type]||a.type),el('p',{class:'balance'},a.type==='business'?'—':money(Math.abs(balance))),el('p',{class:'explanation'},label),a.type!=='business'&&!isFounder(a)&&balance===0?el('p',{class:'settlement-by'},lastRepaidBy(a.id)):null,el('div',{class:'balance-list'},[
       el('div',{},[el('span',{},'Betriebsausgaben bezahlt'),el('strong',{},money(b.paid_expenses_cents))]),el('div',{},[el('span',{},'Verkaufsgeld erhalten'),el('strong',{},money(b.received_sales_cents))]),el('div',{},[el('span',{},'Verrechnung ausgehend'),el('strong',{},money(b.settlement_out_cents))]),el('div',{},[el('span',{},'Verrechnung eingehend'),el('strong',{},money(b.settlement_in_cents))])
     ]),button('Bearbeiten',()=>showEntry('account',a,a.id),'text-button')]);
   });
@@ -299,7 +341,7 @@ function renderSettings() {
 
 // Gemeinsamer Formulargenerator: neue Felder können hier einfach ergänzt werden.
 const field = (name,label,type='text',extra={})=>({name,label,type,...extra});
-const collectionOptions = (name, label = r=>r.name) => state[name].filter(r=>!r.voided_at&&r.active!==false&&(name!=='locations'||!['Depot Lörrach','Bei uns'].includes(r.name))).map(r=>({value:r.id,label:label(r)}));
+const collectionOptions = (name, label = r=>r.name) => (name==='contacts'?orderedContacts(state[name]):state[name]).filter(r=>!r.voided_at&&r.active!==false&&(name!=='locations'||!['Depot Lörrach','Bei uns'].includes(r.name))).map(r=>({value:r.id,label:label(r)}));
 const gameFields = [field('game_id','Spiel','select',{collection:'games',required:true}),field('batch_id','Charge','select',{collection:'batches',required:true})];
 function specs(kind, edit) {
   const accountField=field('account_id','Erhalten auf Konto / bei Person','select',{collection:'accounts',required:true});
@@ -307,17 +349,18 @@ function specs(kind, edit) {
   const defs={
     game:{title:edit?'Spiel bearbeiten':'Spiel anlegen',fields:[field('name','Name des Spiels','text',{required:true,max:150}),field('retail_price_cents','Richtverkaufspreis in CHF','money',{required:true,default:'0.00'}),...(edit?[field('active','Spiel ist aktiv','checkbox',{default:true})]:[])]},
     batch:{title:edit?'Charge bearbeiten':'Produktionscharge erfassen',fields:[field('game_id','Spiel','select',{collection:'games',required:true,locked:edit}),field('name','Name der Charge','text',{required:true,max:150,placeholder:'z. B. Erste Auflage'}),field('quantity','Produzierte Stückzahl','number',{required:true,locked:edit}),field('location_id','Erster Lagerort','select',{collection:'locations',required:true,locked:edit}),field('produced_on','Produktionsdatum','date',{required:true,default:today(),locked:edit}),field('costs_complete','Alle Kosten dieser Charge sind vollständig erfasst','checkbox',{help:'Erst aktivieren, wenn auch Transport, Zoll und weitere zugeordnete Kosten feststehen.'})]},
-    contact:{title:edit?'Kontakt bearbeiten':'Kontakt anlegen',fields:[field('name','Name / Laden / Händler','text',{required:true,max:150}),field('type','Art','select',{options:Object.entries(contactTypes).map(([value,label])=>({value,label})),default:'person'}),field('share_bps','Verlagsanteil am Richtverkaufspreis in %','percent',{help:'Optionaler Preisvorschlag, zum Beispiel 58 für Orell Füssli. Der konkrete Stückpreis bleibt beim Verkauf änderbar.'})]},
+    contact:{title:edit?'Kontakt bearbeiten':'Kontakt anlegen',fields:[field('name','Name / Laden / Händler','text',{required:true,max:150}),field('type','Art','select',{options:Object.entries(contactTypes).map(([value,label])=>({value,label})),default:'person'}),field('share_bps','Händler-Einkaufspreis in % des Verkaufspreises','percent',{help:'58 bedeutet: Der Händler bezahlt euch 58 % des Richtverkaufspreises. Der konkrete Stückpreis bleibt beim Verkauf änderbar.'})]},
     account:{title:edit?'Konto / Person bearbeiten':'Konto / Person anlegen',fields:[field('name','Name','text',{required:true,max:150}),field('type','Art','select',{options:Object.entries(accountTypes).map(([value,label])=>({value,label})),default:'person',locked:edit})]},
     category:{title:edit?'Kategorie bearbeiten':'Kostenkategorie anlegen',fields:[field('name','Name der Kategorie','text',{required:true,max:100}),field('capitalized','Zu den Stückkosten der Charge zählen','checkbox',{help:'Beispielsweise Produktion, China-Transport oder Einfuhr. Allgemeine Werbung und Software bleiben gewöhnliche Verlagskosten.'})]},
     location:{title:edit?'Lagerort bearbeiten':'Lagerort anlegen',fields:[field('name','Name des Lagerorts','text',{required:true,max:100})]},
     movement:{title:'Abgabe / Lagerwechsel',fields:[field('kind','Art der Bewegung','select',{options:Object.entries(movementNames).filter(([k])=>['gift','own_use','damage','transfer'].includes(k)).map(([value,label])=>({value,label})),default:'gift'}),field('moved_on','Datum','date',{required:true,default:today()}),...gameFields,field('from_location_id','Aus diesem Lagerort','select',{collection:'locations',required:true}),field('to_location_id','In diesen Lagerort','select',{collection:'locations',when:v=>v.kind==='transfer',required:true}),field('contact_id','Empfänger / Kontakt','select',{collection:'contacts',when:v=>v.kind==='gift'}),field('contact_name','Name des neuen Kontakts','text',{max:160,when:v=>v.kind==='gift'&&!v.contact_id}),field('quantity','Stückzahl','number',{required:true}),field('note','Notiz','textarea',{full:true,max:2000})]},
     sale:{title:'Verkauf / Geschenk erfassen',fields:[field('contact_id','Kontakt / Händler','select',{collection:'contacts',empty:'Neuen Kontakt eintragen …'}),field('contact_name','Name des neuen Kontakts','text',{max:160,required:true,when:v=>!v.contact_id}),field('sold_on','Verkaufsdatum','date',{required:true,default:today()}),...gameFields,field('location_id','Lagerort für Übergabe','select',{collection:'locations',required:true}),field('quantity','Stückzahl','number',{required:true}),field('unit_price_cents','Vereinbarter Stückpreis in CHF','money',{required:true,help:'Für ein Geschenk 0 CHF eintragen.'}),field('invoice_number','Rechnungsnummer','text',{max:100}),field('due_on','Fällig am','date'),field('delivered','Spiele wurden bereits übergeben','checkbox',{default:true,help:'Bei Übergabe wird der Bestand einmalig reduziert. Sonst bleibt der Verkauf als noch zu liefern erfasst.'}),field('note','Notiz','textarea',{full:true,max:2000}),field('first_payment_cents','Bereits erhaltene erste Zahlung in CHF','money',{help:'Optional. Spätere Teilzahlungen können jederzeit ergänzt werden.'}),field('account_id','Erste Zahlung erhalten auf','select',{collection:'accounts',when:v=>Boolean(v.first_payment_cents)}),field('paid_on','Datum der ersten Zahlung','date',{default:today(),when:v=>Boolean(v.first_payment_cents)})]},
     payment:{title:'Zahlung erhalten',fields:[field('sale_id','Zugehöriger Verkauf','select',{required:true,options:active(state.sales).map(s=>({value:s.id,label:`${nameOf('contacts',s.contact_id)} · ${dateText(s.sold_on)} · offen ${money(saleBalance(s.id)?.open_cents??s.total_cents)}`}))}),field('amount_cents','Erhaltener Betrag in CHF','money',{required:true}),accountField,paidDate,field('note','Notiz','textarea',{full:true,max:2000})]},
-    expense:{title:'Kosten erfassen',fields:[field('description','Wofür sind die Kosten?','text',{required:true,full:true,max:500}),field('amount_cents','Betrag in CHF','money',{required:true,help:'Bei einer Fremdwährungsrechnung den tatsächlich bezahlten / umgerechneten CHF-Betrag eintragen.'}),field('incurred_on','Belegdatum','date',{required:true,default:today()}),field('game_id','Zugehöriges Spiel','select',{collection:'games',empty:'Allgemeine Verlagskosten'}),field('batch_id','Zugehörige Charge','select',{collection:'batches',help:'Produktion, Transport und Einfuhr einer Charge zuordnen.'}),field('category_ids','Kostenkategorien','categories',{required:true,full:true}),field('contact_id','Lieferant / Kontakt','select',{collection:'contacts'}),field('account_id','Bereits bezahlt durch','select',{collection:'accounts',empty:'Noch nicht bezahlt',help:'Wählt Leon, Florens, das Geschäftskonto oder eine andere Person.'}),field('paid_on','Bezahlt am','date',{default:today(),when:v=>Boolean(v.account_id)})]},
-    expense_payment:{title:'Ausgabe bezahlen',fields:[field('expense_id','Zugehörige Ausgabe','select',{required:true,options:active(state.expenses).map(e=>({value:e.id,label:`${e.description} · offen ${money(expenseBalance(e.id)?.open_cents??e.amount_cents)}`}))}),field('amount_cents','Bezahlter Betrag in CHF','money',{required:true}),field('account_id','Bezahlt durch','select',{collection:'accounts',required:true}),paidDate,field('note','Notiz','textarea',{full:true,max:2000})]},
+    expense:{title:edit?'Ausgabe bearbeiten':'Kosten erfassen',fields:[field('description','Wofür sind die Kosten?','text',{required:true,full:true,max:500}),field('amount_cents','Betrag in CHF','money',{required:true,help:'Bei einer Fremdwährungsrechnung den tatsächlich bezahlten / umgerechneten CHF-Betrag eintragen.'}),field('incurred_on','Belegdatum','date',{required:true,default:today()}),field('game_id','Zugehöriges Spiel','select',{collection:'games',empty:'Allgemeine Verlagskosten'}),field('batch_id','Zugehörige Charge','select',{collection:'batches',help:'Produktion, Transport und Einfuhr einer Charge zuordnen.'}),field('category_ids','Kostenkategorien','categories',{required:true,full:true}),field('contact_id','Lieferant / Kontakt','select',{collection:'contacts'}),field('account_id','Bereits bezahlt durch','select',{collection:'accounts',empty:'Noch nicht bezahlt',help:'Wählt Leon, Florens, das Geschäftskonto oder eine andere Person.'}),field('paid_on','Bezahlt am','date',{default:today(),when:v=>Boolean(v.account_id)})]},
+    expense_payment:{title:edit?'Zahlung bearbeiten':'Ausgabe bezahlen',fields:[field('expense_id','Zugehörige Ausgabe','select',{required:true,locked:edit,options:active(state.expenses).map(e=>({value:e.id,label:`${e.description} · offen ${money(expenseBalance(e.id)?.open_cents??e.amount_cents)}`}))}),field('amount_cents','Bezahlter Betrag in CHF','money',{required:true}),field('account_id','Bezahlt durch','select',{collection:'accounts',required:true}),paidDate,field('note','Notiz','textarea',{full:true,max:2000})]},
     transfer:{title:'Verrechnung / Geldbewegung',fields:[field('kind','Art','select',{options:Object.entries(transferNames).map(([value,label])=>({value,label})),default:'settlement'}),field('transferred_on','Datum','date',{required:true,default:today()}),field('from_account_id','Von Konto / Person','select',{collection:'accounts',required:true}),field('to_account_id','An Konto / Person','select',{collection:'accounts',required:true}),field('amount_cents','Betrag in CHF','money',{required:true}),field('note','Notiz','textarea',{full:true,max:2000})]}
   };
+  if(edit&&kind==='expense')defs.expense.fields=defs.expense.fields.filter(f=>!['account_id','paid_on'].includes(f.name));
   return defs[kind];
 }
 function openDialog(title,content,eyebrow='NEUER EINTRAG') {
@@ -336,6 +379,13 @@ function parseMoney(value, label, optional=false) {
 }
 function showEntry(kind,initial={},editId=null) {
   const spec=specs(kind,Boolean(editId));if(!spec)return;
+  if(kind==='expense'&&editId) {
+    const payments=paymentRows('expense_payments',editId,'expense_id');
+    if(payments.length===1) {
+      initial={...initial,payment_id:payments[0].id,payer_account_id:payments[0].account_id,payer_paid_on:payments[0].paid_on};
+      spec.fields.push(field('payer_account_id','Bezahlt durch','select',{collection:'accounts',required:true}),field('payer_paid_on','Zahlungsdatum','date',{required:true}));
+    }
+  }
   const form=el('form',{class:'entry-form'});const fields=el('div',{class:'form-fields'});const inputs={};const wrappers={};
   const error=el('p',{class:'form-error',role:'alert'});
   // Dieselbe Buchung bei einem erneuten Versuch nicht doppelt erfassen.
@@ -350,7 +400,7 @@ function showEntry(kind,initial={},editId=null) {
     if(f.type==='categories') {
       input=el('fieldset',{id,class:'category-choices'},[el('legend',{},f.label+' *')]);
       for(const category of state.categories.filter(c=>c.name!=='Produktion & Shipping')) {
-        const checkbox=el('input',{type:'checkbox',value:category.id,checked:(initial.category_ids||[initial.category_id]).includes(category.id)});
+        const checkbox=el('input',{type:'checkbox',value:category.id,checked:(initial.category_ids?.length?initial.category_ids:[initial.category_id]).includes(category.id)});
         input.append(el('label',{class:'category-choice'},[checkbox,category.name]));
       }
     } else if(f.type==='select') {
@@ -420,7 +470,7 @@ function showEntry(kind,initial={},editId=null) {
         let value=values[f.name];
         if(f.type==='categories'){if(!value.length)throw new Error('Bitte mindestens eine Kostenkategorie auswählen.');}
         else if(f.type==='money')value=parseMoney(value,f.label,!f.required);
-        else if(f.type==='percent'){value=parseMoney(value,f.label,true);if(value!==null&&value>10000)throw new Error('Der Verlagsanteil muss zwischen 0 und 100 % liegen.');}
+        else if(f.type==='percent'){value=parseMoney(value,f.label,true);if(value!==null&&value>10000)throw new Error('Der Prozentsatz muss zwischen 0 und 100 % liegen.');}
         else if(f.type==='number'){value=Number(value);if(!Number.isSafeInteger(value)||value<1)throw new Error(`${f.label}: Bitte eine positive ganze Zahl eingeben.`);}
         else if(f.type!=='checkbox')value=String(value||'').trim()||null;
         if(value!==null||!['account_id','paid_on','first_payment_cents'].includes(f.name))payload[f.name]=value;
@@ -430,6 +480,7 @@ function showEntry(kind,initial={},editId=null) {
       if(kind==='movement'&&payload.kind==='transfer'&&payload.from_location_id===payload.to_location_id)throw new Error('Ausgangs- und Ziellager müssen verschieden sein.');
       save.disabled=true;save.textContent='Wird gespeichert …';
       if(expenseId)payload.id=expenseId;
+      if(kind==='expense'&&editId&&initial.payment_id)payload.payment_id=initial.payment_id;
       await saveEntryWithReceipt(progress,
         ()=>mutate({action:editId?'update':'create',kind,...(editId?{id:editId}:{}),payload,request_id:requestId}),
         attachment?async()=>{
@@ -441,7 +492,7 @@ function showEntry(kind,initial={},editId=null) {
       $('#entry-dialog').close();toast(attachment?'Ausgabe und Rechnung gespeichert.':editId?'Änderungen gespeichert.':'Eintrag gespeichert.');
     }catch(e){error.textContent=(progress.saved&&receipt?'Die Ausgabe ist bereits gespeichert. Der Beleg fehlt noch. Du kannst den Upload erneut versuchen oder die Rechnung später bei der Ausgabe hinzufügen. ':'')+e.message;save.disabled=false;save.textContent=progress.saved&&receipt?'Beleg erneut speichern':editId?'Änderungen speichern':'Eintrag speichern';}
   });
-  openDialog(spec.title,form,editId?'STAMMDATEN BEARBEITEN':'NEUER EINTRAG');
+  openDialog(spec.title,form,editId?'EINTRAG BEARBEITEN':'NEUER EINTRAG');
 }
 
 function detailsList(entries) {
@@ -477,6 +528,11 @@ function showSale(id) {
   ]);
   openDialog(`${nameOf('contacts',sale.contact_id)} · Verkauf`,content,'VERKAUFSDETAILS');
 }
+function payExpense(id) {
+  const expense=state.expenses.find(e=>e.id===id);if(!expense)return;
+  const paid=paymentRows('expense_payments',id,'expense_id').reduce((n,p)=>n+Number(p.amount_cents),0);
+  showEntry('expense_payment',{expense_id:id,amount_cents:Math.max(0,Number(expense.amount_cents)-paid),paid_on:today()});
+}
 function showExpense(id) {
   const expense=state.expenses.find(e=>e.id===id);if(!expense)return;
   const payments=paymentRows('expense_payments',id,'expense_id');
@@ -484,9 +540,9 @@ function showExpense(id) {
   const content=el('div',{class:'dialog-detail'},[
     balanceTag(open,paid),facts([['Kosten',money(expense.amount_cents)],['Bezahlt',money(paid)],['Noch offen',money(open)]]),
     detailsList([['Beschreibung',expense.description],['Datum',dateText(expense.incurred_on)],['Kategorien',categoryNames(expense)],['Zuordnung',expense.game_id?`${nameOf('games',expense.game_id)}${expense.batch_id?' · '+nameOf('batches',expense.batch_id):''}`:'Allgemeine Verlagskosten'],['Lieferant / Kontakt',nameOf('contacts',expense.contact_id)]]),
-    el('div',{class:'detail-actions'},[button('+ Zahlung erfassen',()=>showEntry('expense_payment',{expense_id:id,amount_cents:Math.max(0,open)})),button('Ausgabe stornieren',()=>showVoid('expense',id),'text-button danger')]),
+    el('div',{class:'detail-actions'},[button('Ausgabe bearbeiten',()=>showEntry('expense',expense,id),'button secondary'),...(open>0?[button('Ausgabe bezahlen',()=>payExpense(id))]:[]),button('Ausgabe stornieren',()=>showVoid('expense',id),'text-button danger')]),
     el('h3',{class:'detail-heading'},'Wer hat bezahlt?'),
-    table([{label:'Datum',cell:p=>dateText(p.paid_on)},{label:'Bezahlt durch',cell:p=>nameOf('accounts',p.account_id)},{label:'Betrag',numeric:true,cell:p=>money(p.amount_cents)},{label:'',cell:p=>button('Stornieren',()=>showVoid('expense_payment',p.id),'text-button danger')}],payments,'Noch keine Zahlung erfasst.'),
+    table([{label:'Datum',cell:p=>dateText(p.paid_on)},{label:'Bezahlt durch',cell:p=>nameOf('accounts',p.account_id)},{label:'Betrag',numeric:true,cell:p=>money(p.amount_cents)},{label:'',cell:p=>rowActions([button('Bearbeiten',()=>showEntry('expense_payment',p,p.id),'text-button'),button('Stornieren',()=>showVoid('expense_payment',p.id),'text-button danger')])}],payments,'Noch keine Zahlung erfasst.'),
     linkedDocuments('expense',id)
   ]);
   openDialog('Ausgabe im Detail',content,'KOSTEN & ZAHLUNGEN');
@@ -634,8 +690,7 @@ $('#entry-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefaul
 $('#logout-button').addEventListener('click',async()=>{try{await signOut();}catch(e){status(e.message,true);}});
 $('#game-filter').addEventListener('change',event=>{filters.game_id=event.target.value;loadState();});
 for(const key of ['from','to'])$(`#${key}-filter`).addEventListener('change',event=>{filters[key]=event.target.value;if(filters.from&&filters.to&&filters.from>filters.to){status('Das Anfangsdatum muss vor dem Enddatum liegen.',true);return;}loadState();});
-$('#search-input').addEventListener('input',event=>{filters.search=event.target.value.trim();renderView();});
-$('#reset-filters').addEventListener('click',()=>{for(const key of Object.keys(filters))filters[key]='';$('#from-filter').value='';$('#to-filter').value='';$('#search-input').value='';$('#game-filter').value='';loadState();});
+$('#reset-filters').addEventListener('click',()=>{for(const key of Object.keys(filters))filters[key]='';$('#from-filter').value='';$('#to-filter').value='';$('#game-filter').value='';loadState();});
 window.addEventListener('intern:locked',hidePrivateApp);
 window.addEventListener('intern:signed-out',lockApp);
 window.addEventListener('intern:auth-required',lockApp);

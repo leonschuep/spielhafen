@@ -38,6 +38,7 @@ async function state(db, filter={}) {
   fields.push(`(select coalesce(jsonb_agg(a order by a.created_at desc),'[]'::jsonb) from (select id,user_id,action,kind,entity_id,reason,created_at from ${SCHEMA}.audit order by created_at desc limit 100) a) as audit`);
   const result=(await db.query(`select ${fields.join(',')}`)).rows[0];
   result.summary = summarize(result, filter);
+  result.summary.current_account_balances = summarize(result).account_balances;
   return result;
 }
 async function row(db, table, id) {
@@ -72,14 +73,14 @@ async function checkStock(db,batch,locationId,quantity,when,exceptSale) {
   ensure(when>=batch.produced_on, 'Das Datum liegt vor dem Zugang der Charge.');
   ensure(await available(db,batch.id,locationId,exceptSale)>=quantity, 'Dafür sind an diesem Ort nicht genügend freie Exemplare vorhanden. Reservierungen werden berücksichtigt.');
 }
-async function create(db,kind,p) {
+async function validatedData(db,kind,p,excludePayment=null) {
   let data;
   const note = () => text(p.note,'Notiz',2000,true);
   switch(kind) {
     case 'game': data={name:text(p.name,'Spielname',160), retail_price_cents:number(p.retail_price_cents ?? 0,'Richtpreis'), active:p.active!==false}; break;
     case 'account': data={name:text(p.name,'Name',160),type:choice(p.type,['business','person','third_party'])}; break;
     case 'location': data={name:text(p.name,'Lagerort',160)}; break;
-    case 'contact': data={name:text(p.name,'Name',160),type:choice(p.type,['retailer','person','other']),share_bps:p.share_bps===null||p.share_bps===undefined||p.share_bps===''?null:number(p.share_bps,'Händleranteil',0,10000)}; break;
+    case 'contact': data={name:text(p.name,'Name',160),type:choice(p.type,['retailer','person','other']),share_bps:p.share_bps===null||p.share_bps===undefined||p.share_bps===''?null:number(p.share_bps,'Händler-Einkaufspreis',0,10000)}; break;
     case 'category': data={name:text(p.name,'Kategorie',160),capitalized:p.capitalized===true}; break;
     case 'batch':
       await row(db,'games',p.game_id); await row(db,'locations',p.location_id);
@@ -125,7 +126,7 @@ async function create(db,kind,p) {
     }
     case 'expense_payment': {
       const expense=await row(db,'expenses',p.expense_id); await row(db,'accounts',p.account_id);
-      const paid=(await db.query(`select coalesce(sum(amount_cents),0)::bigint as amount from ${SCHEMA}.expense_payments where expense_id=$1 and voided_at is null`,[expense.id])).rows[0].amount;
+      const paid=(await db.query(`select coalesce(sum(amount_cents),0)::bigint as amount from ${SCHEMA}.expense_payments where expense_id=$1 and voided_at is null and ($2::uuid is null or id<>$2)`,[expense.id,excludePayment])).rows[0].amount;
       data={expense_id:expense.id,account_id:uuid(p.account_id),amount_cents:number(p.amount_cents,'Zahlung',1),paid_on:date(p.paid_on),note:note()};
       ensure(data.amount_cents<=expense.amount_cents-paid,'Der Betrag ist grösser als die noch offene Ausgabe.');
       ensure(data.paid_on>=expense.incurred_on && data.paid_on<=today(),'Das Zahlungsdatum muss zwischen Ausgabe und heute liegen.'); break;
@@ -138,14 +139,31 @@ async function create(db,kind,p) {
     }
     default: throw new InputError('Unbekannter Vorgang.');
   }
-  return insert(db,KINDS[kind],data);
+  return data;
 }
+async function create(db,kind,p) { return insert(db,KINDS[kind],await validatedData(db,kind,p)); }
 async function update(db,kind,id,p) {
-  const table=KINDS[kind];ensure(['game','contact','batch','account','category','location'].includes(kind),'Dieser Eintrag kann nur storniert und neu erfasst werden.');
+  const table=KINDS[kind];ensure(['game','contact','batch','account','category','location','expense','expense_payment'].includes(kind),'Dieser Eintrag kann nur storniert und neu erfasst werden.');
   const before=await row(db,table,id);const changes={};
+  if(kind==='expense'||kind==='expense_payment') {
+    const values=await validatedData(db,kind,{...before,...p,id:undefined},kind==='expense_payment'?id:null);
+    delete values.id;
+    if(kind==='expense') {
+      const payments=(await db.query(`select amount_cents,paid_on from ${SCHEMA}.expense_payments where expense_id=$1 and voided_at is null`,[id])).rows;
+      ensure(payments.reduce((n,x)=>n+x.amount_cents,0)<=values.amount_cents,'Der Betrag liegt unter den bereits erfassten Zahlungen. Bitte zuerst die Zahlung bearbeiten.');
+      if(p.payment_id) {
+        const matching=await row(db,'expense_payments',p.payment_id);
+        ensure(matching.expense_id===id&&payments.length===1,'Die Zahlungen haben sich geändert. Bitte die Ausgabe neu öffnen.',409);
+      }
+      ensure(payments.every(x=>(p.payment_id?date(p.payer_paid_on):x.paid_on)>=values.incurred_on),'Das Belegdatum liegt nach einer Zahlung. Bitte zuerst das Zahlungsdatum korrigieren.');
+    }
+    if(kind==='expense_payment')ensure(values.expense_id===before.expense_id,'Die zugehörige Ausgabe kann nicht geändert werden.');
+    const keys=Object.keys(values);
+    return {before,after:(await db.query(`update ${SCHEMA}.${table} set ${keys.map((k,i)=>k+'=$'+(i+2)).join(',')} where id=$1 returning *`,[id,...Object.values(values)])).rows[0]};
+  }
   if(p.name!==undefined) changes.name=text(p.name,'Name',160);
   if(kind==='game') { if(p.retail_price_cents!==undefined)changes.retail_price_cents=number(p.retail_price_cents,'Preis');if(p.active!==undefined){ensure(typeof p.active==='boolean','Ungültiger Status.');changes.active=p.active;} }
-  if(kind==='contact') { if(p.type!==undefined)changes.type=choice(p.type,['retailer','person','other']);if(p.share_bps!==undefined)changes.share_bps=p.share_bps===null||p.share_bps===''?null:number(p.share_bps,'Händleranteil',0,10000); }
+  if(kind==='contact') { if(p.type!==undefined)changes.type=choice(p.type,['retailer','person','other']);if(p.share_bps!==undefined)changes.share_bps=p.share_bps===null||p.share_bps===''?null:number(p.share_bps,'Händler-Einkaufspreis',0,10000); }
   if(kind==='batch' && p.costs_complete!==undefined){ensure(typeof p.costs_complete==='boolean','Ungültiger Status.');changes.costs_complete=p.costs_complete;}
   if(kind==='account' && p.type!==undefined){ensure(p.type===before.type,'Ein bestehender Kontotyp kann nicht geändert werden. Bitte ein neues Konto anlegen.');}
   if(kind==='category' && p.capitalized!==undefined) {
@@ -199,7 +217,29 @@ async function mutate(user,body) {
         const payment=await create(db,'expense_payment',{expense_id:id,amount_cents:after.amount_cents,account_id:p.account_id,paid_on:p.paid_on||after.incurred_on});
         await audit(db,user,'create','expense_payment',payment.id,null,payment);
       }
-    } else if(body.action==='update') ({before,after}=await update(db,kind,id,body.payload || {}));
+    } else if(body.action==='update') {
+      ({before,after}=await update(db,kind,id,body.payload || {}));
+      const p=body.payload||{};
+      if(kind==='expense'&&p.payment_id) {
+        const paymentId=uuid(p.payment_id);
+        const changed=await update(db,'expense_payment',paymentId,{account_id:p.payer_account_id,paid_on:p.payer_paid_on});
+        await audit(db,user,'update','expense_payment',paymentId,changed.before,changed.after);
+      }
+    }
+    else if(body.action==='settle') {
+      const p=body.payload||{};const recipient=await row(db,'accounts',id);const payer=await row(db,'accounts',p.from_account_id);
+      const founder=a=>a.type==='person'&&/^(leon|florens)(\s|$)/i.test(a.name);
+      ensure(recipient.type!=='business'&&!founder(recipient),'Diese Rückzahlung ist für weitere Personen vorgesehen.');
+      ensure(founder(payer),'Bitte Leon oder Florens als Bezahler auswählen.');
+      const s=await state(db);const balance=s.summary.account_balances.find(x=>x.account_id===recipient.id)?.balance_cents||0;
+      ensure(balance>0,'Dieser Person ist aktuell kein Betrag mehr geschuldet.',409);
+      ensure(number(p.expected_balance_cents,'Angezeigter Saldo',1)===balance,'Der Saldo hat sich geändert. Bitte neu laden und erneut prüfen.',409);
+      const amount=number(p.amount_cents??balance,'Rückzahlung',1);const when=date(p.transferred_on||today());
+      ensure(when<=today(),'Die Rückzahlung kann nicht in der Zukunft liegen.');
+      const past=summarize(s,{to:when}).account_balances.find(x=>x.account_id===recipient.id)?.balance_cents||0;
+      ensure(amount<=balance&&amount<=past,'Der Betrag ist höher als die offene Vorleistung am gewählten Datum.');
+      kind='transfer';after=await create(db,kind,{from_account_id:payer.id,to_account_id:recipient.id,amount_cents:amount,transferred_on:when,kind:'settlement',note:`Auslagenrückzahlung durch ${payer.name} an ${recipient.name}`});id=after.id;
+    }
     else if(body.action==='deliver') {
       kind='sale';before=await row(db,'sales',id);ensure(!before.delivered,'Dieser Verkauf wurde bereits übergeben.');
       const batch=await row(db,'batches',before.batch_id);const when=date(body.payload?.delivered_on||today());

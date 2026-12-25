@@ -71,12 +71,12 @@ Unter «Spiele & Produktion» findet ihr den Lagerbestand und «Lagerort wechsel
 
 ## 6. Einen Verkauf mit späteren Teilzahlungen erfassen
 
-Unter **«Kontakte»** legt ihr einen Laden, Händler oder eine Privatperson an. Bei Orell Füssli ist als Eingabehilfe ein **Verlagsanteil von 58 %** vorgesehen. Diesen könnt ihr im Kontakt ändern. 58 % bedeutet hier euer Anteil am Richtverkaufspreis, nicht eure Gewinnmarge. Nach Abzug eurer Kosten ergibt sich ein anderer Gewinn.
+Unter **«Kontakte»** legt ihr einen Laden, Händler oder eine Privatperson an. Bei Orell Füssli ist als Eingabehilfe ein **Anteil am Verkaufspreis von 58 %** vorgesehen. Diesen könnt ihr im Kontakt ändern. 58 % bedeutet hier euer Anteil am Richtverkaufspreis, nicht eure Gewinnmarge. Nach Abzug eurer Kosten ergibt sich ein anderer Gewinn.
 
 Unter **«Verkäufe & Abgaben» → «Verkauf / Geschenk»**:
 
 1. Wählt Kontakt, Verkaufsdatum, Spiel, Charge und den Lagerort, aus dem ihr liefert.
-2. Tragt Menge und den **tatsächlich vereinbarten Stückpreis in CHF** ein. Kontrolliert den vorgeschlagenen Preis und den Gesamtbetrag. Der Verlagsanteil dient nur zur Preisvorbelegung; der gespeicherte Stückpreis ist massgeblich.
+2. Tragt Menge und den **tatsächlich vereinbarten Stückpreis in CHF** ein. Kontrolliert den vorgeschlagenen Preis und den Gesamtbetrag. Der Anteil am Verkaufspreis dient nur zur Preisvorbelegung; der gespeicherte Stückpreis ist massgeblich.
 3. Ergänzt wenn vorhanden Rechnungsnummer und Fälligkeit.
 4. Lasst «Spiele wurden bereits übergeben» nur aktiviert, wenn die Übergabe tatsächlich erfolgt ist. Andernfalls deaktiviert es. Die Menge bleibt bis zur Übergabe physisch im Bestand, wird aber für diesen Verkauf reserviert.
 5. Ist noch kein Geld angekommen, lasst die erste Zahlung leer. Bereits erhaltenes Geld könnt ihr direkt mit Empfängerkonto und Zahlungsdatum eintragen.
@@ -98,7 +98,7 @@ Für Eigenbedarf oder beschädigte/verlorene Spiele nutzt ihr «Eigenbedarf / Sc
 
 ## 8. Private Vorleistungen und Geld weitergeben
 
-**«Konten & Verrechnung»** zeigt, wer Betriebsausgaben bezahlt und wer Verkaufsgeld erhalten hat. Positive Auslagen und privat erhaltene Erlöse werden gegeneinander verrechnet. Die Personenverrechnung bezieht sich immer auf den ganzen Verlag bis zum gewählten Enddatum, auch wenn oben ein einzelnes Spiel oder ein kürzerer Zeitraum ausgewählt ist.
+**«Konten & Verrechnung»** zeigt, wer Betriebsausgaben bezahlt und wer Verkaufsgeld erhalten hat. Positive Auslagen und privat erhaltene Erlöse werden gegeneinander verrechnet. Die Personenkarten zeigen immer den aktuellen Stand des ganzen Verlags. Spiel- und Datumsfilter gelten weiterhin für die Liste der Geldbewegungen.
 
 - **Der Verlag schuldet einer Person Geld:** Diese Person hat mehr für den Verlag ausgelegt, als sie bereits erhalten hat.
 - **Eine Person hält noch Geld für den Verlag:** Sie hat mehr Verkaufsgeld oder Verrechnungsgeld erhalten, als ihr durch ihre Auslagen zusteht.
@@ -132,7 +132,7 @@ Oben könnt ihr nach Spiel und Zeitraum filtern und nach Einträgen suchen. Umsa
 
 **Belege:** Unter «Belege» oder in den Details einer Ausgabe, eines Verkaufs oder einer Charge könnt ihr PDF, JPG, PNG und WebP mit maximal 3 MB pro Datei hochladen. Ordnet die Datei dem passenden Vorgang zu. Die Dateien werden privat gespeichert und können nach Anmeldung heruntergeladen werden. Bewahrt wichtige Originalunterlagen zusätzlich in eurer eigenen Ablage auf.
 
-**Korrekturen:** Stammdaten wie Namen und Preisvorschläge könnt ihr bearbeiten. Gebuchte Verkäufe, Ausgaben, Zahlungen und Bestandsbewegungen werden bei einem Fehler mit Begründung storniert und korrekt neu erfasst. Storniert bei einem Verkauf oder einer Ausgabe zuerst die zugehörigen Zahlungen. Der Änderungsverlauf bleibt nachvollziehbar; mit dem gemeinsamen Konto zeigt er nicht, welche der beiden Personen die Bedienung vorgenommen hat.
+**Korrekturen:** Stammdaten wie Namen und Preisvorschläge könnt ihr bearbeiten. Ausgaben und ihre Zahlungen lassen sich direkt über «Bearbeiten» korrigieren. Bei einer einzelnen Zahlung kann der Bezahler direkt im Ausgabenformular geändert werden. Änderungen bleiben im Verlauf nachvollziehbar. Verkäufe und Bestandsbewegungen werden bei Fehlern weiterhin mit Begründung storniert und korrekt neu erfasst. Storniert bei einem Verkauf oder einer Ausgabe zuerst die zugehörigen Zahlungen. Der Änderungsverlauf bleibt nachvollziehbar; mit dem gemeinsamen Konto zeigt er nicht, welche der beiden Personen die Bedienung vorgenommen hat.
 
 **Sicherungen:** Ladet unter «Verwaltung» regelmässig «Gesamte Daten als JSON» herunter, besonders vor grösseren Korrekturen. Der JSON-Export enthält eure erfassten Stammdaten und Buchungen sowie **Metadaten der Belege**, aber **nicht die Belegdateien selbst**. Auch Zugangsdaten sind nicht enthalten. Die angezeigten letzten Änderungen sind mit enthalten; dies ist kein vollständiges Datenbank-Backup.
 
@@ -149,3 +149,9 @@ Für Änderungen am Code: Abhängigkeiten mit `npm ci` installieren, mit `npm te
 `scripts/bootstrap-intern.cjs` richtet das freigegebene Konto, die vorgesehenen Startdaten und den privaten Belegspeicher ein. Es kann auch einen neuen einmaligen Passwort-Einrichtungslink erzeugen. Dafür wird es ausschliesslich administrativ mit den geschützten Umgebungsvariablen ausgeführt, beispielsweise `node --env-file=.env.local scripts/bootstrap-intern.cjs`. Der Link wird in `/private/tmp/spielhafen-intern-setup.json` lokal mit eingeschränkten Dateirechten abgelegt und nicht ins Terminal geschrieben. Diese Datei ist vertraulich: den Link nur der berechtigten Person sicher zugänglich machen und die Datei nach Verwendung entfernen. Ein vorhandener Authenticator wird durch dieses Skript nicht gelöscht; eine nötige Rücksetzung muss die Administration separat vornehmen und dabei die Berechtigung prüfen.
 
 Diese Übersicht hilft euch bei der internen Organisation und Vorbereitung von Unterlagen. Sie ersetzt keine Prüfung eurer Buchführung, Steuerunterlagen oder rechtlichen Pflichten durch eine zuständige Fachperson.
+
+## Rückzahlungen an weitere Personen
+
+Bei Personen ausser Leon und Florens zeigt das rote Kreuz einen noch offenen Auslagensaldo. Klickt darauf oder wischt es seitlich, wählt Leon oder Florens und erfasst Betrag und tatsächliches Rückzahlungsdatum. Erst wenn der Saldo ausgeglichen ist, erscheint der grüne Haken. Teilzahlungen bleiben rot; neue Auslagen machen den Saldo erneut offen. Das Geschäftskonto ist separat. Diese Funktion dokumentiert eine bereits erfolgte Rückzahlung und führt keine Banküberweisung aus.
+
+Unter «Ausgaben» führen «Bearbeiten» und bei offenen Beträgen «Bezahlen» direkt zum richtigen Formular. Bestehende Belege bleiben beim Bearbeiten erhalten. Das Suchfeld ist vorläufig entfernt; Spiel- und Datumsfilter bleiben verfügbar.

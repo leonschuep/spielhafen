@@ -254,6 +254,42 @@ async function main() {
       const publicAttempt = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${doc.path}`, { signal: AbortSignal.timeout(15000) });
       checked(!publicAttempt.ok, 'Der Beleg darf nicht über eine öffentliche URL abrufbar sein.');
     }
+    // Ausgaben direkt korrigieren und Rückzahlungen ohne doppelte Kosten erfassen.
+    s=await create('account',{name:'Nadja E2E',type:'third_party'});const nadja=findNamed(s.accounts,'Nadja E2E');
+    s=await create('category',{name:'Betrieb E2E',capitalized:false});const operating=findNamed(s.categories,'Betrieb E2E');
+    s=await create('expense',{category_ids:[operating],amount_cents:20000,incurred_on:day,description:'Direkt bearbeiten E2E',account_id:nadja});
+    const editable=s.expenses.find(e=>e.description==='Direkt bearbeiten E2E');
+    const editablePayment=s.expense_payments.find(p=>p.expense_id===editable.id);
+    async function change(kind,id,payload) {
+      const result=await call('POST',{body:{action:'update',kind,id,payload,request_id:randomUUID()}});
+      assert.equal(result.status,200,result.json?.error);return result.json;
+    }
+    const expenseCount=s.expenses.length;
+    s=await change('expense',editable.id,{description:'Korrigierte Ausgabe E2E',amount_cents:21000});
+    s=await change('expense_payment',editablePayment.id,{amount_cents:21000});
+    checked(s.expenses.length===expenseCount&&s.expenses.find(e=>e.id===editable.id).amount_cents===21000,'Bearbeiten muss dieselbe Ausgabe korrigieren, nicht duplizieren.');
+    s=await change('expense',editable.id,{payment_id:editablePayment.id,payer_account_id:ids.florens,payer_paid_on:day});
+    checked(s.summary.account_balances.find(a=>a.account_id===nadja).balance_cents===0,'Bezahler kann direkt im Ausgabenformular geändert werden.');
+    s=await change('expense',editable.id,{payment_id:editablePayment.id,payer_account_id:nadja,payer_paid_on:day});
+    const tooSmall=await call('POST',{body:{action:'update',kind:'expense',id:editable.id,payload:{amount_cents:1},request_id:randomUUID()}});
+    checked(tooSmall.status===400,'Ausgabe darf nicht unter bereits bezahlten Betrag reduziert werden.');
+    const tooMuch=await call('POST',{body:{action:'update',kind:'expense_payment',id:editablePayment.id,payload:{amount_cents:22000},request_id:randomUUID()}});
+    checked(tooMuch.status===400,'Auch bearbeitete Zahlungen dürfen eine Rechnung nicht überzahlen.');
+    const historic=await call('GET',{query:{action:'state',to:'2000-01-01'}});
+    checked(historic.json.summary.current_account_balances.find(a=>a.account_id===nadja).balance_cents===21000,'Rückzahlungsstatus muss trotz historischem Listenfilter aktuell bleiben.');
+    const beforeRefund=s.summary.totals.cash_surplus_cents;
+    const reimbursement={action:'settle',id:nadja,request_id:randomUUID(),payload:{from_account_id:ids.leon,expected_balance_cents:21000,amount_cents:10000,transferred_on:day}};
+    let result=await call('POST',{body:reimbursement});assert.equal(result.status,200,result.json?.error);
+    result=await call('POST',{body:reimbursement});assert.equal(result.status,200,result.json?.error);s=result.json;
+    checked(s.summary.account_balances.find(a=>a.account_id===nadja).balance_cents===11000,'Teilrückzahlung mit identischer Vorgangsnummer darf nur einmal zählen.');
+    const rest=()=>({action:'settle',id:nadja,request_id:randomUUID(),payload:{from_account_id:ids.florens,expected_balance_cents:11000,amount_cents:11000,transferred_on:day}});
+    const simultaneous=await Promise.all([call('POST',{body:rest()}),call('POST',{body:rest()})]);
+    checked(simultaneous.filter(r=>r.status===200).length===1&&simultaneous.filter(r=>r.status===409).length===1,'Gleichzeitige Rückzahlungen dürfen den Personensaldo nicht überzahlen.');
+    s=await state();
+    checked(s.summary.account_balances.find(a=>a.account_id===nadja).balance_cents===0,'Vollständige Rückzahlung muss den grünen Status ermöglichen.');
+    checked(s.summary.totals.cash_surplus_cents===beforeRefund,'Auslagenrückzahlungen sind keine zweiten Betriebsausgaben.');
+    checked(s.transfers.some(t=>t.to_account_id===nadja&&t.from_account_id===ids.leon)&&s.transfers.some(t=>t.to_account_id===nadja&&t.from_account_id===ids.florens),'Beide Bezahler müssen nachvollziehbar gespeichert bleiben.');
+
     console.log(`Echte Integration erfolgreich: ${checks} Prüfungen, ausschliesslich isolierte Testdaten.`);
   } finally {
     progress('Temporäre Testdaten werden entfernt.');
