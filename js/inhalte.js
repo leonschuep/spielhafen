@@ -15,9 +15,9 @@ const spiele = [
     alter: '10+', personen: '2–4', dauer: '25 Min.',
     inhalt: '140 Spielkarten mit Anleitung',
     preis: 'CHF 19.90',
-    status: 'Coming soon', // Verfügbarkeit hier ändern, sobald das Spiel erhältlich ist.
+    status: 'Erhältlich ab Mitte Januar', // Verfügbarkeit hier ändern, sobald das Spiel erhältlich ist.
     jahr: '2026',
-    hinweis: 'Unser erstes Spiel unter dem Namen Spielhafen.',
+    hinweis: '',
     farbe: 'blau', // blau, gelb oder rosa
     link: 'speed-up.html',
     // Sobald die Produktseiten online sind: die jeweilige URL zwischen die Anführungszeichen setzen.
@@ -52,7 +52,7 @@ const startbilder = [
     zeile: 'Familienspiel mit 140 Karten',
     titel: 'Speed Up',
     text: 'Versuche am weitesten zu reisen, die anderen zu sabotieren und dem Chaos aus dem Weg zu gehen.',
-    sticker: 'Bald erhältlich',
+    sticker: 'Erhältlich ab Mitte Januar',
     // Farben passend zur hellblauen Speed-Up-Schachtel.
     palette: {
       hintergrund: '#e7f3f8',
