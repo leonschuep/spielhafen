@@ -83,7 +83,7 @@ Der automatische Wechsel läuft alle sechs Sekunden fortlaufend durch alle Tease
 - Startseitenabschnitte: direkt in `index.html`.
 - Navigation und Fusszeile für alle Seiten: am Anfang von `script.js`.
 - Spieltexte und Verfügbarkeit: ausschliesslich in `js/inhalte.js`.
-- Status und Preise sind aus eurer bisherigen Website übernommen: Speed Up «Erhältlich ab Mitte Januar», Richi «Ausverkauft». Vor Veröffentlichung bitte auf den aktuellen Stand bringen. Die Altersangabe für Speed Up ist 10+ und entspricht den aktuellen Schachtelfotos.
+- Status und Preise sind aus eurer bisherigen Website übernommen: Speed Up «Erhältlich ab Ende Januar», Richi «Ausverkauft». Vor Veröffentlichung bitte auf den aktuellen Stand bringen. Die Altersangabe für Speed Up ist 10+ und entspricht den aktuellen Schachtelfotos.
 
 ## Lokal anschauen
 

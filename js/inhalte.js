@@ -15,7 +15,7 @@ const spiele = [
     alter: '10+', personen: '2–4', dauer: '25 Min.',
     inhalt: '140 Spielkarten mit Anleitung',
     preis: 'CHF 19.90',
-    status: 'Erhältlich ab Mitte Januar', // Verfügbarkeit hier ändern, sobald das Spiel erhältlich ist.
+    status: 'Erhältlich ab Ende Januar', // Verfügbarkeit hier ändern, sobald das Spiel erhältlich ist.
     jahr: '2026',
     hinweis: '',
     farbe: 'blau', // blau, gelb oder rosa
@@ -52,7 +52,7 @@ const startbilder = [
     zeile: 'Familienspiel mit 140 Karten',
     titel: 'Speed Up',
     text: 'Versuche am weitesten zu reisen, die anderen zu sabotieren und dem Chaos aus dem Weg zu gehen.',
-    sticker: 'Erhältlich ab Mitte Januar',
+    sticker: 'Erhältlich ab Ende Januar',
     // Farben passend zur hellblauen Speed-Up-Schachtel.
     palette: {
       hintergrund: '#e7f3f8',
