@@ -8,8 +8,8 @@ const spiele = [
     name: 'Speed Up',
     untertitel: 'Hauptsache Kilometer!',
     genre: 'Familienspiel',
-    bild: 'speedup1-optimiert.jpg',
-    bilder: ['speedup1-optimiert.jpg', 'speedup2-optimiert.jpg', 'speedup3-optimiert.jpg', 'speedup4-optimiert.jpg', 'speedup5-optimiert.jpg'],
+    bild: 'assets/spiele/speed-up/schachtel.webp',
+    bilder: ['assets/spiele/speed-up/schachtel.webp', 'assets/spiele/speed-up/rueckseite.webp', 'assets/spiele/speed-up/inhalt.webp', 'assets/spiele/speed-up/geldkarten.webp', 'assets/spiele/speed-up/reisekarten.webp'],
     beschreibung: 'Du steckst im permanenten Dilemma zwischen Geldbörse und grünem Gewissen. Taktik, Glück und gute Entscheidungen zählen: Versuche am weitesten zu reisen, die anderen zu sabotieren und dem Chaos aus dem Weg zu gehen. Die Person mit den meisten Kilometern gewinnt das Spiel.',
     kurztext: 'Versuche am weitesten zu reisen, die anderen zu sabotieren und dem Chaos aus dem Weg zu gehen.',
     alter: '10+', personen: '2–4', dauer: '25 Min.',
@@ -47,7 +47,7 @@ const sumsumBienenAktiv = true; // Auf false setzen, um die Bienen auszublenden.
 const startbilder = [
   {
     spiel: 'speed-up',
-    bild: 'speedup1-optimiert.jpg',
+    bild: 'assets/spiele/speed-up/schachtel.webp',
     alt: 'Die hellblaue Spielschachtel von Speed Up',
     zeile: 'Familienspiel mit 140 Karten',
     titel: 'Speed Up',
