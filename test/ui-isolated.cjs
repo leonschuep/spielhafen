@@ -33,7 +33,7 @@ async function serveTestUI({handler,email,password,secret}) {
         // Nur diese ausdrücklich benannte Testdatei: Nach erfolgreichem Speichern
         // einmal eine fehlgeschlagene Antwort simulieren. Der Retry muss denselben
         // Beleg bestätigen, ohne eine zweite Datei oder Ausgabe anzulegen.
-        if(req.body?.action==='upload'&&req.body.name==='ui-antwortverlust-test.pdf'&&req.body.request_id&&res.statusCode===200&&!simulatedLostReplies.has(req.body.request_id)){
+        if(req.body?.action==='upload'&&/^ui-antwortverlust-test\.(pdf|jpg)$/.test(req.body.name||'')&&req.body.request_id&&res.statusCode===200&&!simulatedLostReplies.has(req.body.request_id)){
           simulatedLostReplies.add(req.body.request_id);res.statusCode=503;x={error:'Simulierter Antwortverlust nach dem Speichern (nur isolierter Test).'};
         }
         res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x));return res;

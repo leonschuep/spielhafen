@@ -4,6 +4,7 @@ import { requireSession, signOut, renderAuth, renderAdditionalAuthenticator } fr
 
 import { saveEntryWithReceipt } from './save-entry.js';
 import { renderTaxSection } from './tax-view.js';
+import { prepareReceiptFile, validateReceipt, RECEIPT_LIMIT } from './receipt-files.js';
 
 const $ = selector => document.querySelector(selector);
 const lists = ['games','batches','locations','contacts','accounts','categories','sales','movements','payments','expenses','expense_payments','transfers','documents','audit'];
@@ -321,7 +322,7 @@ function renderAccounts() {
   ];
 }
 function renderDocuments() {
-  return [actions([button('+ Belege hochladen',()=>showUpload())]),panel('Private Belege','PDF, JPG, PNG oder WebP · maximal 3 MB pro Datei. Mehrere Belege können mit einer Ausgabe, einem Verkauf oder einer Charge verknüpft werden.',[
+  return [actions([button('+ Belege hochladen',()=>showUpload())]),panel('Private Belege','PDF, JPG, PNG oder WebP. Grosse Bilder werden automatisch verkleinert; PDFs maximal 3 MB. Mehrere Belege können mit einer Ausgabe, einem Verkauf oder einer Charge verknüpft werden.',[
     table([{label:'Datei',cell:d=>el('span',{},[d.name,el('small',{class:'cell-note'},`${(Number(d.size||0)/1024).toFixed(0)} KB · ${d.mime||''}`)])},{label:'Zugeordnet zu',cell:d=>displayEntity(d.entity_kind,d.entity_id)},{label:'Hochgeladen',cell:d=>dateText(d.created_at)},{label:'',cell:d=>rowActions([button('Vorschau',()=>previewDocument(d),'text-button'),button('Herunterladen',()=>downloadDocument(d),'text-button')])}],state.documents.filter(d=>searchable(d,[displayEntity(d.entity_kind,d.entity_id)])))
   ])];
 }
@@ -428,7 +429,7 @@ function showEntry(kind,initial={},editId=null) {
     const wrapper=el('div',{class:`form-field${f.full?' full':''}`},[label,f.help?el('p',{class:'field-help'},f.help):null]);
     fields.append(wrapper);wrappers[f.name]=wrapper;
   }
-  if(receipt)fields.append(el('div',{class:'form-field full'},[el('label',{for:'expense-receipt'},['Rechnungen / Belege (optional)',receipt]),el('p',{class:'field-help'},'Mehrere Dateien gleichzeitig auswählen. PDF, JPG, PNG oder WebP · maximal 3 MB pro Datei. Alle Belege werden privat mit dieser Ausgabe gespeichert.') ]));
+  if(receipt)fields.append(el('div',{class:'form-field full'},[el('label',{for:'expense-receipt'},['Rechnungen / Belege (optional)',receipt]),el('p',{class:'field-help'},'Mehrere Dateien gleichzeitig auswählen. Grosse Bilder werden automatisch verkleinert; PDFs maximal 3 MB. Alle Belege werden privat mit dieser Ausgabe gespeichert.') ]));
   const available=el('p',{class:'notice',hidden:!['sale','movement'].includes(kind)});
   const total=el('p',{class:'notice',hidden:kind!=='sale'});
   function dependentFields(event) {
@@ -476,7 +477,12 @@ function showEntry(kind,initial={},editId=null) {
       }
       if(receipt&&!attachmentQueue){
         attachmentQueue=Array.from(receipt.files).map(file=>({file,request_id:crypto.randomUUID()}));
-        for(const item of attachmentQueue)await validateReceipt(item.file);
+        for(const [index,item] of attachmentQueue.entries()){
+          save.textContent=item.file.size>RECEIPT_LIMIT?'Bild wird automatisch verkleinert …':`Beleg ${index+1} wird geprüft …`;
+          // Die fertige Datei bleibt für jeden Wiederholungsversuch unverändert.
+          item.file=await prepareReceiptFile(item.file);
+          if(!form.isConnected||!$('#entry-dialog').open||!state)return;
+        }
       }
       if(!form.isConnected||!$('#entry-dialog').open||!state)return;
       const payload={};const values=data();
@@ -637,18 +643,6 @@ function showDeliver(id) {
   openDialog('Spiele übergeben',form,'LIEFERUNG BESTÄTIGEN');
 }
 
-async function validateReceipt(file) {
-  if(!file.size||file.size>3*1024*1024)throw new Error(`«${file.name}»: Bitte eine nicht leere Datei mit maximal 3 MB auswählen.`);
-  if(file.name.length>200)throw new Error('Bitte den Dateinamen auf höchstens 200 Zeichen kürzen.');
-  const types={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'};
-  const extension=file.name.split('.').pop().toLowerCase();const mime=file.type||types[extension];
-  if(!types[extension]||!Object.values(types).includes(mime))throw new Error(`«${file.name}»: Erlaubt sind PDF, JPG, PNG und WebP.`);
-  const header=new Uint8Array(await file.slice(0,12).arrayBuffer());
-  const starts=bytes=>bytes.every((value,index)=>header[index]===value);
-  const valid=mime==='application/pdf'?starts([37,80,68,70,45]):mime==='image/jpeg'?starts([255,216,255]):mime==='image/png'?starts([137,80,78,71,13,10,26,10]):starts([82,73,70,70])&&[87,69,66,80].every((value,index)=>header[index+8]===value);
-  if(!valid)throw new Error(`«${file.name}»: Dateiinhalt und Dateityp passen nicht zusammen.`);
-  return mime;
-}
 async function prepareReceipt(file) {
   const mime=await validateReceipt(file);
   const base64=await new Promise((resolve,reject)=>{
@@ -669,15 +663,20 @@ function showUpload(defaultKind='expense',defaultId='') {
   function refreshEntities(){entity.replaceChildren(el('option',{value:''},'Bitte auswählen …'),...choices[kind.value].map(row=>el('option',{value:row.id},displayEntity(kind.value,row.id))));}
   kind.value=choices[defaultKind]?.length?defaultKind:Object.keys(choices).find(key=>choices[key].length);refreshEntities();if(defaultId)entity.value=defaultId;
   kind.addEventListener('change',refreshEntities);
-  form.append(el('div',{class:'form-fields'},[el('label',{},['Zuordnen zu',kind]),el('label',{},['Eintrag *',entity]),el('div',{class:'form-field full'},el('label',{},['Dateien *',file]))]),notice('Mehrere Dateien gleichzeitig auswählen. Private Speicherung · PDF, JPG, PNG oder WebP · maximal 3 MB pro Datei.'),error,el('div',{class:'form-actions'},[button('Abbrechen',closeDialog,'button secondary'),save]));
+  form.append(el('div',{class:'form-fields'},[el('label',{},['Zuordnen zu',kind]),el('label',{},['Eintrag *',entity]),el('div',{class:'form-field full'},el('label',{},['Dateien *',file]))]),notice('Mehrere Dateien gleichzeitig auswählen. Grosse Bilder werden automatisch verkleinert; PDFs maximal 3 MB. Die Speicherung ist privat.'),error,el('div',{class:'form-actions'},[button('Abbrechen',closeDialog,'button secondary'),save]));
   form.addEventListener('submit',async event=>{
     event.preventDefault();if(save.disabled)return;save.disabled=true;error.textContent='';
     try{
       if(!queue){
         const selected=Array.from(file.files);if(!selected.length)throw new Error('Bitte mindestens eine Datei auswählen.');
         file.disabled=kind.disabled=entity.disabled=true;
-        for(const item of selected)await validateReceipt(item);
-        queue=selected.map(item=>({file:item,request_id:crypto.randomUUID(),entity_kind:kind.value,entity_id:entity.value}));
+        const prepared=[];
+        for(const [index,item] of selected.entries()){
+          save.textContent=item.size>RECEIPT_LIMIT?'Bild wird automatisch verkleinert …':`Beleg ${index+1} wird geprüft …`;
+          prepared.push(await prepareReceiptFile(item));
+          if(!form.isConnected||!$('#entry-dialog').open||!state)return;
+        }
+        queue=prepared.map(item=>({file:item,request_id:crypto.randomUUID(),entity_kind:kind.value,entity_id:entity.value}));
       }
       if(!form.isConnected||!$('#entry-dialog').open||!state)return;
       if(busy)throw new Error('Ein Eintrag wird gerade gespeichert. Bitte kurz warten.');
