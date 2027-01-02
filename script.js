@@ -65,7 +65,7 @@ document.querySelectorAll('[data-spiele]').forEach(container => {
       ? '<div class="teaser-placeholder" aria-label="Ein neues Spiel entsteht"><span aria-hidden="true">?</span></div>'
       : `<img src="${spiel.bild}" alt="${spiel.name} – die Spielschachtel" loading="lazy">`;
     return `<${tag} ${link} class="game-card reveal${spiel.teaser ? ' teaser-card' : ''}">
-      <div class="game-image ${spiel.farbe}">${foto}<span class="badge">${spiel.status}</span></div>
+      <div class="game-image ${spiel.farbe}${spiel.galerieHochformat ? ' game-image--portrait' : ''}">${foto}<span class="badge">${spiel.status}</span></div>
       <div class="game-body"><div class="game-title-row"><h3>${spiel.name}</h3>${spiel.teaser ? '' : '<span class="card-arrow" aria-hidden="true"><span class="icon icon-diagonal" aria-hidden="true"></span></span>'}</div>
       <p class="game-genre">${spiel.genre}</p><p class="game-description">${spiel.kurztext}</p>${spiel.teaser ? '' : spielFakten(spiel)}</div>
     </${tag}>`;
@@ -139,6 +139,7 @@ if (hero && startbilder.length) {
       if (spiel.teaser) fotoLink.removeAttribute('href');
       else fotoLink.href = spielLink(spiel);
       fotoLink.classList.toggle('teaser-photo', Boolean(spiel.teaser));
+      fotoLink.classList.toggle('hero-photo--portrait', Boolean(!spiel.teaser && spiel.galerieHochformat));
       document.querySelector('#hero-zeile').textContent = bild.zeile;
       const titel = document.querySelector('#hero-titel');
       titel.replaceChildren();
