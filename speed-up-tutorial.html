@@ -96,6 +96,10 @@ body.start{background:linear-gradient(#a8c6dc,#fff) top/100% var(--kante,57.5%) 
 @media(max-height:320px){#recht{display:none}}@media(max-height:735px) and (min-width:1000px){body:has(#karte:not([hidden])) #recht{display:none}}
 #voll{position:fixed;right:10px;bottom:8px;width:46px;height:44px;border:0;border-radius:9px;background:none;padding:0;display:grid;place-items:center;cursor:pointer}#voll svg{width:28px;height:26px;fill:none;stroke:#2d3c76;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}@media(max-width:999px),(max-height:599px){.start #voll{top:8px;bottom:auto}.start #recht{display:block!important;top:16px;bottom:auto}}
 #voll[hidden]{display:none}
+#voll{z-index:31}
+body:not(.start) #voll{top:14px;bottom:auto;background:#f9f8f0}
+body:not(.start) #kopf{padding-right:max(70px,9.3vw)}
+@media(max-height:520px) and (min-width:640px){body:not(.start) #voll{top:4px}}
 /* Tisch: feste Plätze auf 1000 × 560, als Ganzes skaliert */
 .buehne{position:absolute;inset:0;overflow:hidden}.flaeche{position:absolute;left:0;top:0;width:1000px;height:560px;transform-origin:0 0}
 .p i{position:absolute}.gruppe{position:absolute;pointer-events:none}
@@ -538,7 +542,7 @@ function bild(){requestAnimationFrame(bild);const an=modus==='tour'&&S[i].z.leng
  if(s.lupe&&$('#lupe')){const r=jetzt[0],c=mass('#w1'),q=(c[2]-c[0])*1.3/80,e=$('#lupe'),b=e.firstChild;Object.assign(e.style,{left:r[0]+'px',top:r[1]+'px',width:r[2]-r[0]+'px',height:r[3]-r[1]+'px',borderRadius:(r[3]-r[1])*.26+'px'});Object.assign(b.style,{width:(c[2]-c[0]-2*q)*g+'px',left:(r[2]-r[0])/2-e.clientLeft-(mx-c[0]-q)*g+'px',top:(r[3]-r[1])/2-e.clientLeft-(my-c[1]-q)*g+'px'})}
  const weg=jetzt.filter(r=>r[3]-r[1]>4).map(([a,b,c,e])=>{const o=s.lupe?(e-b)*.26:Math.min(7,(e-b)/2.4);return `M${a+o} ${b}H${c-o}Q${c} ${b} ${c} ${b+o}V${e-o}Q${c} ${e} ${c-o} ${e}H${a+o}Q${a} ${e} ${a} ${e-o}V${b+o}Q${a} ${b} ${a+o} ${b}Z`}).join('');
  $('#licht .d').setAttribute('d',`M0 0H${W}V${H}H0Z`+weg);}
-const kopf=(an,skip)=>{$('#kopf').hidden=!an;$('#skip').hidden=!skip;document.body.classList.toggle('start',!an);$('#voll').hidden=an||!document.fullscreenEnabled};
+const kopf=(an,skip)=>{$('#kopf').hidden=!an;$('#skip').hidden=!skip;document.body.classList.toggle('start',!an);$('#voll').hidden=false};
 function startKasten(){const k=$('#karte');document.body.classList.remove('start');k.hidden=false;k.style.minHeight='';k.classList.remove('ohne');$('#n').hidden=$('#h').hidden=false;$('#zugleiste').hidden=true;$('#n').innerHTML='<b>'+K[S[0].k][0]+'</b>';$('#h').textContent=S[0].h;$('#t').style.minHeight='';i=0;tisch.replaceChildren();artHoehe();const h=k.offsetHeight;
  $('#t').style.minHeight='';$('#t').innerHTML='<p>Kaufe Reisen und sammle Kilometer.<br>Wer am meisten Kilometer hat, gewinnt.</p><p>2 bis 4 Personen · ab 10 Jahren · etwa 25 Minuten</p><div class="wahl2"><button class="gross" data-i="0"><em>Empfohlen</em><span class="finger"></span>Interaktives Tutorial</button><button data-video><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5 20 12 6 20.5z"/></svg>Video</button></div>';
  k.style.minHeight=h+'px';const neben=innerHeight<=520&&innerWidth>=640;k.classList.add('ohne');k.setAttribute('aria-labelledby','t');document.body.classList.add('start');document.body.style.setProperty('--kante',Math.round(neben?innerHeight*.575:Math.min(innerHeight*.575,k.getBoundingClientRect().top-innerHeight*.065))+'px');
@@ -677,21 +681,41 @@ $('#spieler').onclick=e=>{const b=e.target.closest('button');if(!b)return;const 
 addEventListener('keydown',e=>{if(video&&e.key===' '&&!e.target.closest('button')&&!e.ctrlKey){e.preventDefault();pause(!halt)}});
 {let alt=-1;const tick=()=>{requestAnimationFrame(tick);if(!video)return;const innen=clip&&ton.duration&&STIMME[clip]?Math.min(1,ton.currentTime/LAENGE[i]):clip?0:.95,da=LAENGE.slice(0,i).reduce((a,b)=>a+b,0)+innen*LAENGE[i];if(Math.abs(da-alt)<.1)return;alt=da;let v=0;[...$('#spieler .leiste').children].forEach((b,m)=>{b.firstChild.style.width=Math.max(0,Math.min(1,(da-v)/AB[m].d))*100+'%';v+=AB[m].d});$('#spieler .zeit').textContent=uhrT(da)+' / '+uhrT(GESAMT)};tick()}
 // Auswahl auf dem Startbild: «Interaktives Tutorial» oder «Video»
-let ersterText=0;
+let ersterText=0,wirdGestartet=false;
 // Kleiner Hinweis direkt beim angetippten Knopf
 let hinweisUhr=0;
 const hinweis=(text,knopf,unten)=>{const h=$('#hinweis'),r=knopf.getBoundingClientRect();clearTimeout(hinweisUhr);h.textContent='';h.hidden=false;h.textContent=text;const b=h.offsetWidth/2+10,x=Math.max(b,Math.min(innerWidth-b,r.left+r.width/2));h.style.left=x+'px';h.style.top=(unten?r.bottom+10:r.top-h.offsetHeight-12)+'px';h.style.setProperty('--p',r.left+r.width/2-x+'px');h.className=unten?'unten':'';if(!ruhig)h.animate([{opacity:0,translate:`-50% ${unten?-8:8}px`},{opacity:1,translate:'-50% 0'}],{duration:220,easing:'ease-out'});hinweisUhr=setTimeout(()=>h.hidden=true,3200)};
 addEventListener('pointerdown',e=>{if(!e.target.closest('[data-video],#stimme'))$('#hinweis').hidden=true});
-const starte=alsVideo=>{if($('#szene')||modus!=='start')return;if(alsVideo&&!VIDEO_BEREIT)return hinweis('Das Video kommt bald.',$('[data-video]'));$('#hinweis').hidden=true;video=alsVideo;
+const starte=async alsVideo=>{if($('#szene')||modus!=='start'||wirdGestartet)return;wirdGestartet=true;const bereit=voll(true);if(alsVideo&&!VIDEO_BEREIT){await bereit;hinweis('Das Video kommt bald.',$('[data-video]'));wirdGestartet=false;return}$('#hinweis').hidden=true;video=alsVideo;
  // Handys erlauben Ton nur nach einem Tippen: gleich hier einmal anstossen
  if(mitTon){ton.muted=true;ton.src=STIMME[0]||'';ton.play().then(()=>{if(!clip)ton.pause()}).catch(()=>{})}
- uebergang(()=>{stand={ort:{},da:[]};ersterText=ruhig?300:2600;geh(0)})};
+ await bereit;uebergang(()=>{stand={ort:{},da:[]};ersterText=ruhig?300:2600;geh(0)});wirdGestartet=false};
 function anfang(fokus=true){if(halt)pause(false);still();video=false;document.body.classList.remove('kino');modus='start';startKasten();kopf(false);
  tisch.innerHTML=`<div class="anfang"><h1>Speed Up</h1><svg viewBox="0 0 220 34" role="img" aria-label="Hauptsache Kilometer!"><path id="bogen" d="M-30 13Q110 37 250 13" fill="none"/><text><textPath href="#bogen" startOffset="50%">Hauptsache Kilometer!</textPath></text></svg><img src="${BILD.mann}" alt=""></div>`;
  if(fokus)$('[data-i]').focus({preventScroll:true})}
-// Vollbild: die Website kann zusätzlich auf diese Nachricht reagieren
-const voll=an=>{try{an?document.documentElement.requestFullscreen?.().catch(()=>{}):document.fullscreenElement&&document.exitFullscreen()}catch(e){}if(parent!==window)parent.postMessage({speedup:an?'vollbild':'zurueck'},'*')};
-$('#voll').onclick=()=>voll(!document.fullscreenElement);
+// Native Vollbildansicht; die Website übernimmt den Fenstermodus als Fallback.
+let rahmenVollbild=false,bestaetigeRahmen=null;
+const istVoll=()=>!!(document.fullscreenElement||document.webkitFullscreenElement||rahmenVollbild);
+const vollbildKnopf=()=>{const an=istVoll(),b=$('#voll');b.setAttribute('aria-label',an?'Vollbild beenden':'Vollbild');b.title=an?'Vollbild beenden':'Vollbild';b.setAttribute('aria-pressed',String(an));b.querySelector('path').setAttribute('d',an?'M3 8h6V2M9 8 2 1M21 14h-6v6M15 14l7 7':'M10 9 3 2m0 6V2h6M14 13l7 7m0-6v6h-6')};
+const meldeRahmen=an=>{if(parent!==window)parent.postMessage({speedup:an?'vollbild':'zurueck'},location.origin==='null'?'*':location.origin)};
+const rahmenModus=an=>new Promise(resolve=>{rahmenVollbild=an;vollbildKnopf();if(parent===window)return resolve();bestaetigeRahmen=resolve;meldeRahmen(an);setTimeout(()=>{if(bestaetigeRahmen===resolve){bestaetigeRahmen=null;resolve()}},600)});
+addEventListener('message',event=>{if(event.source!==parent||event.origin!==location.origin||event.data?.speedup!=='vollbild-status'||typeof event.data.aktiv!=='boolean')return;rahmenVollbild=event.data.aktiv;vollbildKnopf();if(bestaetigeRahmen){const resolve=bestaetigeRahmen;bestaetigeRahmen=null;resolve()}});
+const voll=async an=>{
+ if(an){
+  if(!istVoll()){
+   const request=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;
+   try{if(!request)throw new Error('Fenstermodus');await request.call(document.documentElement)}catch{await rahmenModus(true)}
+  }
+ }else{
+  const exit=document.exitFullscreen||document.webkitExitFullscreen;
+  if((document.fullscreenElement||document.webkitFullscreenElement)&&exit){try{await exit.call(document)}catch{}}
+  rahmenVollbild=false;meldeRahmen(false);
+ }
+ vollbildKnopf();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+};
+document.addEventListener('fullscreenchange',vollbildKnopf);document.addEventListener('webkitfullscreenchange',vollbildKnopf);
+addEventListener('keydown',event=>{if(event.key==='Escape'&&istVoll()){event.preventDefault();event.stopImmediatePropagation();voll(false)}},true);
+$('#voll').onclick=()=>voll(!istVoll());vollbildKnopf();
 $('#raus').onclick=()=>{voll(false);anfang()};
 tisch.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if('b'in d)geh(+d.b);else if('k'in d)springe(d.k);});
