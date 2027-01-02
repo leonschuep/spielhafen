@@ -161,6 +161,8 @@ textarea { resize: vertical; }
 .thumbnail { padding: 3px; width: 77px; border: 2px solid transparent; border-radius: 10px; background: transparent; }
 .thumbnail img { aspect-ratio: 1; object-fit: cover; border-radius: 6px; width: 100%; }
 .thumbnail[aria-pressed=true] { border-color: var(--blau); }
+.product-gallery--portrait .product-main { aspect-ratio: 4 / 5; object-fit: contain; background: #f1f1f1; }
+.product-gallery--portrait .thumbnail img { object-fit: contain; background: #f1f1f1; }
 .product-copy { padding-top: 15px; }
 .product-copy h1 { color: var(--blau); }
 .product-subtitle { font-size: 20px; margin: 10px 0 25px; }

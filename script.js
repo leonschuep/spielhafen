@@ -221,7 +221,7 @@ if (details) {
   } else {
     document.title = `${spiel.name} | Spielhafen`;
     details.innerHTML = `<article class="product">
-      <div class="product-gallery"><img id="produkt-bild" class="product-main" src="${spiel.bild}" alt="${spiel.name} – Produktansicht 1">
+      <div class="product-gallery${spiel.galerieHochformat ? ' product-gallery--portrait' : ''}"><img id="produkt-bild" class="product-main" src="${spiel.bilder?.[0] || spiel.bild}" alt="${spiel.name} – Produktansicht 1">
         <div class="thumbnails" aria-label="Produktbilder">${spiel.bilder.map((bild, i) => `<button class="thumbnail" aria-label="${spiel.name}: Bild ${i + 1} anzeigen" aria-pressed="${i === 0}"><img src="${bild}" alt="" loading="lazy"></button>`).join('')}</div>
       </div>
       <div class="product-copy"><p class="eyebrow">${spiel.genre}</p><h1>${spiel.name}</h1><p class="product-subtitle">${spiel.untertitel}</p><p>${spiel.beschreibung}</p>${spielFakten(spiel)}<p>${spiel.inhalt}</p><p class="product-price">${spiel.preis}</p><span class="availability">${spiel.status}</span>${spiel.haendler ? `<details class="retailers"><summary class="button">Erhältlich in <span aria-hidden="true"><span class="icon icon-chevron" aria-hidden="true"></span></span></summary><ul>${spiel.haendler.map(laden => `<li>${laden.url ? `<a class="text-link" href="${laden.url}" target="_blank" rel="noopener noreferrer">${laden.name} <span class="icon icon-diagonal" aria-hidden="true"></span></a>` : `<span>${laden.name}</span>`}</li>`).join('')}</ul></details>` : '<a class="button" href="kontakt.html">Zum Spiel anfragen <span aria-hidden="true"><span class="icon icon-diagonal" aria-hidden="true"></span></span></a>'}${spiel.hinweis ? `<p class="product-note">${spiel.hinweis}</p>` : ''}</div>
