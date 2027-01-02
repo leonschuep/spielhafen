@@ -24,11 +24,20 @@ async function serveTestUI({handler,email,password,secret}) {
   const root=path.resolve(__dirname,'../dist');
   const headers=require('../vercel.json').headers.find(x=>x.source==='/intern/').headers;
   const config=require('../api/intern-config.js');
+  const simulatedLostReplies=new Set();
   const server=http.createServer(async(req,res)=>{
     try{
       if(!['127.0.0.1:43991','localhost:43991'].includes(req.headers.host)){res.writeHead(403).end();return;}
       const url=new URL(req.url,'http://127.0.0.1:43991');
-      res.status=n=>{res.statusCode=n;return res;};res.json=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x));return res;};res.send=x=>{res.end(x);return res;};
+      res.status=n=>{res.statusCode=n;return res;};res.json=x=>{
+        // Nur diese ausdrücklich benannte Testdatei: Nach erfolgreichem Speichern
+        // einmal eine fehlgeschlagene Antwort simulieren. Der Retry muss denselben
+        // Beleg bestätigen, ohne eine zweite Datei oder Ausgabe anzulegen.
+        if(req.body?.action==='upload'&&req.body.name==='ui-antwortverlust-test.pdf'&&req.body.request_id&&res.statusCode===200&&!simulatedLostReplies.has(req.body.request_id)){
+          simulatedLostReplies.add(req.body.request_id);res.statusCode=503;x={error:'Simulierter Antwortverlust nach dem Speichern (nur isolierter Test).'};
+        }
+        res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x));return res;
+      };res.send=x=>{res.end(x);return res;};
       req.query=Object.fromEntries(url.searchParams);
       if(url.pathname==='/api/intern-config')return config(req,res);
       if(url.pathname==='/api/intern'){

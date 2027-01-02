@@ -102,7 +102,7 @@ async function api(body, query = {}) {
     let message='Das hat leider nicht geklappt. Bitte versuche es erneut.';
     try { const data=await response.json(); message=data.message||data.error||message; } catch {}
     if (response.status===401) window.dispatchEvent(new CustomEvent('intern:auth-required'));
-    throw new Error(message);
+    const error=new Error(message);error.status=response.status;throw error;
   }
   return response.json();
 }
@@ -321,7 +321,7 @@ function renderAccounts() {
   ];
 }
 function renderDocuments() {
-  return [actions([button('+ Beleg hochladen',()=>showUpload())]),panel('Private Belege','PDF, JPG, PNG oder WebP · maximal 3 MB pro Datei. Belege können mit einer Ausgabe, einem Verkauf oder einer Charge verknüpft werden.',[
+  return [actions([button('+ Belege hochladen',()=>showUpload())]),panel('Private Belege','PDF, JPG, PNG oder WebP · maximal 3 MB pro Datei. Mehrere Belege können mit einer Ausgabe, einem Verkauf oder einer Charge verknüpft werden.',[
     table([{label:'Datei',cell:d=>el('span',{},[d.name,el('small',{class:'cell-note'},`${(Number(d.size||0)/1024).toFixed(0)} KB · ${d.mime||''}`)])},{label:'Zugeordnet zu',cell:d=>displayEntity(d.entity_kind,d.entity_id)},{label:'Hochgeladen',cell:d=>dateText(d.created_at)},{label:'',cell:d=>rowActions([button('Vorschau',()=>previewDocument(d),'text-button'),button('Herunterladen',()=>downloadDocument(d),'text-button')])}],state.documents.filter(d=>searchable(d,[displayEntity(d.entity_kind,d.entity_id)])))
   ])];
 }
@@ -397,9 +397,10 @@ function showEntry(kind,initial={},editId=null) {
   const error=el('p',{class:'form-error',role:'alert'});
   // Dieselbe Buchung bei einem erneuten Versuch nicht doppelt erfassen.
   const requestId=crypto.randomUUID();
-  const expenseId=kind==='expense'&&!editId?crypto.randomUUID():null;
+  const expenseId=kind==='expense'?(editId||crypto.randomUUID()):null;
   const progress={saved:false};
-  const receipt=expenseId?el('input',{id:'expense-receipt',type:'file',accept:'.pdf,.jpg,.jpeg,.png,.webp'}):null;
+  let attachmentQueue=null,disabledBeforeSave=null,entryLocked=false,entryRequestStarted=false;
+  const receipt=expenseId?el('input',{id:'expense-receipt',type:'file',accept:'.pdf,.jpg,.jpeg,.png,.webp',multiple:true}):null;
   const data=()=>Object.fromEntries(Object.entries(inputs).map(([name,input])=>[name,input.tagName==='FIELDSET'?[...input.querySelectorAll('input:checked')].map(c=>c.value):input.type==='checkbox'?input.checked:input.value]));
   for(const f of spec.fields) {
     const id=`entry-${f.name}`;
@@ -427,7 +428,7 @@ function showEntry(kind,initial={},editId=null) {
     const wrapper=el('div',{class:`form-field${f.full?' full':''}`},[label,f.help?el('p',{class:'field-help'},f.help):null]);
     fields.append(wrapper);wrappers[f.name]=wrapper;
   }
-  if(receipt)fields.append(el('div',{class:'form-field full'},[el('label',{for:'expense-receipt'},['Rechnung / Beleg (optional)',receipt]),el('p',{class:'field-help'},'PDF, JPG, PNG oder WebP · maximal 3 MB. Wird privat mit dieser Ausgabe gespeichert.') ]));
+  if(receipt)fields.append(el('div',{class:'form-field full'},[el('label',{for:'expense-receipt'},['Rechnungen / Belege (optional)',receipt]),el('p',{class:'field-help'},'Mehrere Dateien gleichzeitig auswählen. PDF, JPG, PNG oder WebP · maximal 3 MB pro Datei. Alle Belege werden privat mit dieser Ausgabe gespeichert.') ]));
   const available=el('p',{class:'notice',hidden:!['sale','movement'].includes(kind)});
   const total=el('p',{class:'notice',hidden:kind!=='sale'});
   function dependentFields(event) {
@@ -469,7 +470,15 @@ function showEntry(kind,initial={},editId=null) {
   form.addEventListener('submit',async event=>{
     event.preventDefault();if(save.disabled)return;save.disabled=true;error.textContent='';
     try{
-      const attachment=receipt?.files[0]?await prepareReceipt(receipt.files[0]):null;
+      if(receipt&&!entryLocked){
+        disabledBeforeSave ||= Object.values(inputs).map(input=>[input,input.disabled]);
+        Object.values(inputs).forEach(input=>input.disabled=true);receipt.disabled=true;entryLocked=true;
+      }
+      if(receipt&&!attachmentQueue){
+        attachmentQueue=Array.from(receipt.files).map(file=>({file,request_id:crypto.randomUUID()}));
+        for(const item of attachmentQueue)await validateReceipt(item.file);
+      }
+      if(!form.isConnected||!$('#entry-dialog').open||!state)return;
       const payload={};const values=data();
       for(const f of spec.fields) {
         if(f.locked&&editId)continue;
@@ -486,18 +495,35 @@ function showEntry(kind,initial={},editId=null) {
       if(kind==='transfer'&&payload.from_account_id===payload.to_account_id)throw new Error('Ausgangs- und Zielkonto müssen verschieden sein.');
       if(kind==='movement'&&payload.kind==='transfer'&&payload.from_location_id===payload.to_location_id)throw new Error('Ausgangs- und Ziellager müssen verschieden sein.');
       save.disabled=true;save.textContent='Wird gespeichert …';
-      if(expenseId)payload.id=expenseId;
+      if(expenseId&&!editId)payload.id=expenseId;
       if(kind==='expense'&&editId&&initial.payment_id)payload.payment_id=initial.payment_id;
-      await saveEntryWithReceipt(progress,
-        ()=>mutate({action:editId?'update':'create',kind,...(editId?{id:editId}:{}),payload,request_id:requestId}),
-        attachment?async()=>{
-          Object.values(inputs).forEach(input=>input.disabled=true);
-          save.textContent='Rechnung wird hochgeladen …';
-          await mutate({action:'upload',entity_kind:'expense',entity_id:expenseId,...attachment});
-        }:null
-      );
-      $('#entry-dialog').close();toast(attachment?'Ausgabe und Rechnung gespeichert.':editId?'Änderungen gespeichert.':'Eintrag gespeichert.');
-    }catch(e){error.textContent=(progress.saved&&receipt?'Die Ausgabe ist bereits gespeichert. Der Beleg fehlt noch. Du kannst den Upload erneut versuchen oder die Rechnung später bei der Ausgabe hinzufügen. ':'')+e.message;save.disabled=false;save.textContent=progress.saved&&receipt?'Beleg erneut speichern':editId?'Änderungen speichern':'Eintrag speichern';}
+      const entry={action:editId?'update':'create',kind,...(editId?{id:editId}:{}),payload,request_id:requestId};
+      if(receipt){
+        if(busy)throw new Error('Ein Eintrag wird gerade gespeichert. Bitte kurz warten.');
+        busy=true;
+        try{
+          await saveEntryWithReceipt(progress,async()=>{
+            entryRequestStarted=true;
+            await api(entry);
+          },attachmentQueue.map((item,index)=>async()=>{
+            save.textContent=`Beleg ${index+1} von ${attachmentQueue.length} wird hochgeladen …`;
+            const attachment=await prepareReceipt(item.file);
+            await api({action:'upload',entity_kind:'expense',entity_id:expenseId,request_id:item.request_id,...attachment});
+          }));
+        }finally{try{await loadState();}finally{busy=false;}}
+      }else await saveEntryWithReceipt(progress,()=>mutate(entry));
+      if(!form.isConnected||!$('#entry-dialog').open)return;
+      $('#entry-dialog').close();toast(attachmentQueue?.length?`${editId?'Änderungen':'Ausgabe'} und ${attachmentQueue.length} ${attachmentQueue.length===1?'Beleg':'Belege'} gespeichert.`:editId?'Änderungen gespeichert.':'Eintrag gespeichert.');
+    }catch(e){
+      const completed=progress.completedUploads?.length||0;
+      const uncertain=receipt&&entryRequestStarted&&!progress.saved&&(!e.status||e.status>=500);
+      error.textContent=(progress.saved&&receipt?`Die Ausgabe ist gespeichert. Das Speichern ist für ${completed} von ${attachmentQueue.length} Belegen bestätigt. Du kannst den Upload erneut versuchen oder später weitere Belege hinzufügen. `:uncertain?'Der Speicherstatus konnte nicht bestätigt werden. Bitte versuche das Speichern erneut; die Angaben bleiben dafür unverändert. ':'')+e.message;
+      if(!progress.saved&&!uncertain){
+        attachmentQueue=null;entryLocked=false;entryRequestStarted=false;
+        disabledBeforeSave?.forEach(([input,disabled])=>input.disabled=disabled);if(receipt)receipt.disabled=false;
+      }
+      save.disabled=false;save.textContent=progress.saved&&receipt?'Fehlende Belege speichern':editId?'Änderungen speichern':'Eintrag speichern';
+    }
   });
   openDialog(spec.title,form,editId?'EINTRAG BEARBEITEN':'NEUER EINTRAG');
 }
@@ -513,7 +539,7 @@ function linkedDocuments(kind,id) {
   return el('section',{},[
     el('h3',{class:'detail-heading'},'Belege'),
     ...(docs.length?docs.map(d=>el('div',{class:'document-item'},[el('span',{},d.name),rowActions([button('Vorschau',()=>previewDocument(d),'text-button'),button('Herunterladen',()=>downloadDocument(d),'text-button')])])):[el('p',{class:'muted'},'Noch kein Beleg zugeordnet.')]),
-    button('+ Beleg hinzufügen',()=>showUpload(kind,id),'text-button')
+    button('+ Belege hinzufügen',()=>showUpload(kind,id),'text-button')
   ]);
 }
 function showSale(id) {
@@ -611,11 +637,20 @@ function showDeliver(id) {
   openDialog('Spiele übergeben',form,'LIEFERUNG BESTÄTIGEN');
 }
 
-async function prepareReceipt(file) {
-  if(file.size>3*1024*1024)throw new Error('Die Datei ist grösser als 3 MB. Bitte eine kleinere Version wählen.');
+async function validateReceipt(file) {
+  if(!file.size||file.size>3*1024*1024)throw new Error(`«${file.name}»: Bitte eine nicht leere Datei mit maximal 3 MB auswählen.`);
+  if(file.name.length>200)throw new Error('Bitte den Dateinamen auf höchstens 200 Zeichen kürzen.');
   const types={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'};
   const extension=file.name.split('.').pop().toLowerCase();const mime=file.type||types[extension];
-  if(!types[extension]||!Object.values(types).includes(mime))throw new Error('Erlaubt sind PDF, JPG, PNG und WebP.');
+  if(!types[extension]||!Object.values(types).includes(mime))throw new Error(`«${file.name}»: Erlaubt sind PDF, JPG, PNG und WebP.`);
+  const header=new Uint8Array(await file.slice(0,12).arrayBuffer());
+  const starts=bytes=>bytes.every((value,index)=>header[index]===value);
+  const valid=mime==='application/pdf'?starts([37,80,68,70,45]):mime==='image/jpeg'?starts([255,216,255]):mime==='image/png'?starts([137,80,78,71,13,10,26,10]):starts([82,73,70,70])&&[87,69,66,80].every((value,index)=>header[index+8]===value);
+  if(!valid)throw new Error(`«${file.name}»: Dateiinhalt und Dateityp passen nicht zusammen.`);
+  return mime;
+}
+async function prepareReceipt(file) {
+  const mime=await validateReceipt(file);
   const base64=await new Promise((resolve,reject)=>{
     const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);
     reader.onerror=()=>reject(new Error('Die Datei konnte nicht gelesen werden.'));reader.readAsDataURL(file);
@@ -628,23 +663,41 @@ function showUpload(defaultKind='expense',defaultId='') {
   const form=el('form',{class:'entry-form'});const error=el('p',{class:'form-error',role:'alert'});
   const kind=el('select',{id:'upload-kind'},[['expense','Ausgabe'],['sale','Verkauf'],['batch','Produktionscharge']].map(([value,label])=>el('option',{value},label)));
   const entity=el('select',{id:'upload-entity',required:true});
-  const file=el('input',{id:'upload-file',type:'file',accept:'.pdf,.jpg,.jpeg,.png,.webp',required:true});
-  const save=el('button',{class:'button',type:'submit'},'Beleg sicher hochladen');
+  const file=el('input',{id:'upload-file',type:'file',accept:'.pdf,.jpg,.jpeg,.png,.webp',required:true,multiple:true});
+  const save=el('button',{class:'button',type:'submit'},'Belege sicher hochladen');
+  const progress={saved:true};let queue=null;
   function refreshEntities(){entity.replaceChildren(el('option',{value:''},'Bitte auswählen …'),...choices[kind.value].map(row=>el('option',{value:row.id},displayEntity(kind.value,row.id))));}
   kind.value=choices[defaultKind]?.length?defaultKind:Object.keys(choices).find(key=>choices[key].length);refreshEntities();if(defaultId)entity.value=defaultId;
   kind.addEventListener('change',refreshEntities);
-  form.append(el('div',{class:'form-fields'},[el('label',{},['Zuordnen zu',kind]),el('label',{},['Eintrag *',entity]),el('div',{class:'form-field full'},el('label',{},['Datei *',file]))]),notice('Private Speicherung. PDF, JPG, PNG oder WebP, maximal 3 MB. Zugangsdaten und Passwörter gehören nicht in Belege.'),error,el('div',{class:'form-actions'},[button('Abbrechen',closeDialog,'button secondary'),save]));
+  form.append(el('div',{class:'form-fields'},[el('label',{},['Zuordnen zu',kind]),el('label',{},['Eintrag *',entity]),el('div',{class:'form-field full'},el('label',{},['Dateien *',file]))]),notice('Mehrere Dateien gleichzeitig auswählen. Private Speicherung · PDF, JPG, PNG oder WebP · maximal 3 MB pro Datei.'),error,el('div',{class:'form-actions'},[button('Abbrechen',closeDialog,'button secondary'),save]));
   form.addEventListener('submit',async event=>{
-    event.preventDefault();error.textContent='';
+    event.preventDefault();if(save.disabled)return;save.disabled=true;error.textContent='';
     try{
-      const selected=file.files[0];if(!selected)throw new Error('Bitte eine Datei auswählen.');
-      const attachment=await prepareReceipt(selected);
-      save.disabled=true;save.textContent='Beleg wird hochgeladen …';
-      await mutate({action:'upload',entity_kind:kind.value,entity_id:entity.value,...attachment});
-      $('#entry-dialog').close();toast('Beleg hochgeladen.');
-    }catch(e){error.textContent=e.message;save.disabled=false;save.textContent='Beleg sicher hochladen';}
+      if(!queue){
+        const selected=Array.from(file.files);if(!selected.length)throw new Error('Bitte mindestens eine Datei auswählen.');
+        file.disabled=kind.disabled=entity.disabled=true;
+        for(const item of selected)await validateReceipt(item);
+        queue=selected.map(item=>({file:item,request_id:crypto.randomUUID(),entity_kind:kind.value,entity_id:entity.value}));
+      }
+      if(!form.isConnected||!$('#entry-dialog').open||!state)return;
+      if(busy)throw new Error('Ein Eintrag wird gerade gespeichert. Bitte kurz warten.');
+      file.disabled=kind.disabled=entity.disabled=true;busy=true;
+      try{
+        await saveEntryWithReceipt(progress,async()=>{},queue.map((item,index)=>async()=>{
+          save.textContent=`Beleg ${index+1} von ${queue.length} wird hochgeladen …`;
+          const attachment=await prepareReceipt(item.file);
+          await api({action:'upload',entity_kind:item.entity_kind,entity_id:item.entity_id,request_id:item.request_id,...attachment});
+        }));
+      }finally{try{await loadState();}finally{busy=false;}}
+      if(!form.isConnected||!$('#entry-dialog').open)return;
+      $('#entry-dialog').close();toast(`${queue.length} ${queue.length===1?'Beleg':'Belege'} hochgeladen.`);
+    }catch(e){
+      error.textContent=(queue?`Das Speichern ist für ${progress.completedUploads?.length||0} von ${queue.length} Belegen bestätigt. Beim erneuten Versuch werden bereits gespeicherte Belege nicht doppelt angelegt. `:'')+e.message;
+      if(!queue)file.disabled=kind.disabled=entity.disabled=false;
+      save.disabled=false;save.textContent=queue?'Fehlende Belege hochladen':'Belege sicher hochladen';
+    }
   });
-  openDialog('Beleg hochladen',form,'PRIVATE DOKUMENTE');
+  openDialog('Belege hochladen',form,'PRIVATE DOKUMENTE');
 }
 async function fetchDocument(doc) {
   const session=await requireSession();

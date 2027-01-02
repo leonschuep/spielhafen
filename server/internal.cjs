@@ -263,25 +263,52 @@ async function mutate(user,body) {
 const BUCKET='spielhafen-belege';
 async function upload(user,body) {
   const kind=choice(body.entity_kind,['sale','expense','batch']);const id=uuid(body.entity_id);
-  await row(getPool(),KINDS[kind],id);
   const name=text(body.name,'Dateiname',200).replace(/[\r\n/\\]/g,'_');
   const mime=choice(body.mime,['application/pdf','image/jpeg','image/png','image/webp']);
   ensure(typeof body.base64==='string' && /^[A-Za-z0-9+/]*={0,2}$/.test(body.base64) && body.base64.length<4200000,'Die Datei ist ungültig oder zu gross.');
   const bytes=Buffer.from(body.base64,'base64');ensure(bytes.length>0&&bytes.length<=3145728,'Maximal 3 MB pro Beleg.');
   const valid=(mime==='application/pdf'&&bytes.subarray(0,5).toString()==='%PDF-')||(mime==='image/jpeg'&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255)||(mime==='image/png'&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))||(mime==='image/webp'&&bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP');
   ensure(valid,'Dateiinhalt und Dateityp passen nicht zusammen.');
-  const documentId=randomUUID();const path=`belege/${SCHEMA==='spielhafen_internal_test'?'test/':''}${documentId}`;
-  const result=await storage().storage.from(BUCKET).upload(path,bytes,{contentType:mime,upsert:false});
-  ensure(!result.error,'Der Beleg konnte nicht hochgeladen werden.',502);
+  // Eine Datei behält beim Wiederholen dieselbe Vorgangsnummer. Ältere Clients
+  // ohne Nummer können weiterhin einzelne Belege hochladen.
+  const requestId=body.request_id===undefined?randomUUID():uuid(body.request_id);
+  const digest=createHash('sha256').update(JSON.stringify(body)).digest('hex');
+  const db=await getPool().connect();let path=null,failure=null;
   try {
-    const db=await getPool().connect();
-    try{
-      await db.query('begin');
+    await db.query('begin');await db.query("set local statement_timeout='15000'");
+    await db.query('select pg_advisory_xact_lock(837214)');
+    const seen=await db.query(`select digest from ${SCHEMA}.requests where id=$1`,[requestId]);
+    if(seen.rowCount)ensure(seen.rows[0].digest===digest,'Diese Vorgangsnummer wurde bereits anders verwendet.');
+    else {
+      await row(db,KINDS[kind],id);
+      const documentId=randomUUID();path=`belege/${SCHEMA==='spielhafen_internal_test'?'test/':''}${documentId}`;
+      const result=await storage().storage.from(BUCKET).upload(path,bytes,{contentType:mime,upsert:false});
+      ensure(!result.error,'Der Beleg konnte nicht hochgeladen werden.',502);
       const doc=await insert(db,'documents',{id:documentId,name,mime,size:bytes.length,path,entity_kind:kind,entity_id:id});
       await audit(db,user,'upload','document',documentId,null,{...doc,path:undefined});
-      await db.query('commit');
-    }catch(error){await db.query('rollback');throw error;}finally{db.release();}
-  }catch(error){await storage().storage.from(BUCKET).remove([path]);throw error;}
+      await db.query(`insert into ${SCHEMA}.requests(id,digest) values($1,$2)`,[requestId,digest]);
+    }
+    await db.query('commit');
+  }catch(error){failure=error;try{await db.query('rollback');}catch{/* Verbindung kann nach COMMIT bereits beendet sein. */}}
+  finally{db.release();}
+  if(failure) {
+    if(path) {
+      // Eine verlorene COMMIT-Antwort bedeutet nicht, dass COMMIT gescheitert
+      // ist. Erst nach einer frischen, gesperrten Abfrage verwaiste Dateien
+      // entfernen. Bei unklarem Datenbankzustand bleibt die Datei erhalten.
+      let cleanup,unreferenced=false;
+      try {
+        cleanup=await getPool().connect();await cleanup.query('begin');
+        await cleanup.query("set local statement_timeout='5000'");
+        await cleanup.query('select pg_advisory_xact_lock(837214)');
+        const reference=await cleanup.query(`select 1 from ${SCHEMA}.documents where path=$1`,[path]);
+        await cleanup.query('commit');unreferenced=reference.rowCount===0;
+      }catch{if(cleanup)try{await cleanup.query('rollback');}catch{}}
+      finally{cleanup?.release();}
+      if(unreferenced)try{await storage().storage.from(BUCKET).remove([path]);}catch{}
+    }
+    throw failure;
+  }
   return state(getPool());
 }
 async function document(id){

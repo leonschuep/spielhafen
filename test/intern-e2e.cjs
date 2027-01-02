@@ -253,6 +253,28 @@ async function main() {
       checked((await call('GET', { bearer: null, query: { action: 'document', id: doc.id } })).status === 401, 'Belegdownload ohne Anmeldung muss gesperrt sein.');
       const publicAttempt = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${doc.path}`, { signal: AbortSignal.timeout(15000) });
       checked(!publicAttempt.ok, 'Der Beleg darf nicht über eine öffentliche URL abrufbar sein.');
+
+      // Mehrere Dateien gehören zur selben Ausgabe. Ein bestätigter oder
+      // gleichzeitig wiederholter Upload darf dabei keinen zweiten Beleg anlegen.
+      const uploadBody=name=>({action:'upload',request_id:randomUUID(),entity_kind:'expense',entity_id:expenseId,name,mime:'application/pdf',base64:pdf.toString('base64')});
+      const second=uploadBody('e2e-beleg-2.pdf');
+      assert.equal((await call('POST',{body:second})).status,200);
+      assert.equal((await call('POST',{body:second})).status,200);
+      let multiple=await state();
+      checked(multiple.documents.filter(d=>d.entity_id===expenseId&&d.name===second.name).length===1,'Bestätigten Datei-Upload mit derselben Vorgangsnummer nicht doppelt speichern.');
+      const third=uploadBody('e2e-beleg-3.pdf');
+      const parallelUploads=await Promise.all([call('POST',{body:third}),call('POST',{body:third})]);
+      checked(parallelUploads.every(r=>r.status===200),'Gleichzeitige identische Uploads müssen beide erfolgreich bestätigt werden.');
+      assert.equal((await call('POST',{body:uploadBody('e2e-beleg-4.pdf')})).status,200);
+      multiple=await state();
+      const attached=multiple.documents.filter(d=>d.entity_kind==='expense'&&d.entity_id===expenseId);
+      attached.forEach(d=>storagePaths.add(d.path));
+      checked(attached.length===4&&attached.filter(d=>d.name===third.name).length===1,'Vier Dokumente derselben Ausgabe zuordnen, ohne ein paralleles Duplikat anzulegen.');
+      checked(attached.every(d=>d.path.startsWith('belege/test/')),'Auch mehrere Dateien müssen im privaten Testbereich bleiben.');
+      checked((await call('POST',{body:{...second,name:'Anderer Dateiname.pdf'}})).status===400,'Dieselbe Uploadnummer darf keinen anderen Dateinamen erhalten.');
+      checked((await call('POST',{body:{...second,entity_kind:'batch',entity_id:parallelBatch}})).status===400,'Dieselbe Uploadnummer darf keiner anderen Buchung zugeordnet werden.');
+      checked((await call('POST',{body:{...third,base64:Buffer.concat([pdf,Buffer.from('\n% anderer Inhalt')]).toString('base64')}})).status===400,'Dieselbe Uploadnummer darf keine anderen Dateibytes erhalten.');
+      checked((await call('POST',{bearer:null,body:uploadBody('Nicht erlaubter Beleg.pdf')})).status===401,'Auch Mehrfach-Uploads ohne Anmeldung bleiben gesperrt.');
     }
     // Ausgaben direkt korrigieren und Rückzahlungen ohne doppelte Kosten erfassen.
     s=await create('account',{name:'Nadja E2E',type:'third_party'});const nadja=findNamed(s.accounts,'Nadja E2E');
